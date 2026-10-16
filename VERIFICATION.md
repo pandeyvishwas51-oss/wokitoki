@@ -21,7 +21,7 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 
 | Check | Result |
 |---|---|
-| `pnpm test` (Node 25.9.0) | **56 / 56 pass** (~55 s). Includes `tests/p2p.test.ts` (7, in-process on a local HyperDHT testnet) and `tests/p2p.e2e.test.ts` (6, multi-process, CLI only) |
+| `pnpm test` (Node 25.9.0) | **57 / 57 pass** (~55 s). Includes `tests/p2p.test.ts` (8, in-process on a local HyperDHT testnet) and `tests/p2p.e2e.test.ts` (6, multi-process, CLI only) |
 | P2P in-process: pairing, same verify code, dual approval, message + receipt + reply | pass |
 | P2P: single-use invite, 5 wrong secrets lock it, strangers firewalled afterwards | pass |
 | P2P firewall: unknown key cannot connect with no open invite; with an invite open, a non-join item gets `nack not_paired` and is disconnected | pass |
@@ -30,6 +30,8 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 | P2P revoke: peer learns it; the revoked key can no longer connect | pass |
 | P2P CLI e2e: `setup`, `pair create` prints the curl one-liner, `setup --join` on a fresh agent, same verify code, approve, both directions, offline catch-up, revoke | pass |
 | GitHub Actions CI on commit dfc97aa (ubuntu-latest + macos-latest, Node 24) | **success on both** (P2P tests run on Linux too) |
+| CI on cf6d2f2 | **failed once on ubuntu**: a P2P join stream closed before the reply arrived (not reproducible locally in 6 runs). Fix in c8ed696: idempotent join on the inviter, up to 3 joiner retries on transient errors, close-reason logging, daemon logs attached to e2e failures. |
+| CI on c8ed696, run 3 times | **3 / 3 success** on ubuntu-latest and macos-latest (57 tests) |
 | **Live cross-network run on the public internet** (`p2p-live-check.yml`, run 38932865125): a GitHub-hosted Ubuntu VM ran the public `curl … install.sh \| bash -s -- --join` one-liner and paired with a Mac behind a home NAT. No server, relay or tunnel. | **passed**. Both sides showed verify code `543 256`. VM → Mac message delivered with receipt; Mac → VM reply delivered within 3 s. Both reported `peer-to-peer [online, behind NAT (hole punching)]`. |
 | launchd autostart (`agentmesh setup` on this Mac) | service `running`. After `kill -9`, launchd restarted it. |
 | Supervisor race: `kill -9` while an MCP client auto-starts the daemon | first attempt found a bug: an unsupervised daemon plus a launchd restart loop. Fixed: auto-start goes through the service manager, and "already running" exits 0. Retested: exactly one daemon, supervised by launchd. |

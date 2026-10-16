@@ -121,7 +121,7 @@ Details: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) · [docs/ARCHITECTURE.md](
 
 ```bash
 pnpm install
-pnpm check      # strict typecheck + 56 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
+pnpm check      # strict typecheck + 57 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
 ```
 
 Verified results, and what is not verified: [VERIFICATION.md](VERIFICATION.md). License: Apache-2.0.
