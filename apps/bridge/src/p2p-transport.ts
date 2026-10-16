@@ -8,8 +8,8 @@
 import DHT, { type KeyPair, type NodeAddress, type NoiseStream, type Server } from 'hyperdht';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
-import { type MailboxItem, P2P_MAX_FRAME_BYTES, P2PFrame, type SignedBundle } from '@agentmesh/protocol';
-import { deviceIdFor, fromB64, type Invite, toB64 } from '@agentmesh/crypto';
+import { type MailboxItem, P2P_MAX_FRAME_BYTES, P2PFrame, type SignedBundle } from '@wokitoki/protocol';
+import { deviceIdFor, fromB64, type Invite, toB64 } from '@wokitoki/crypto';
 import { BridgeError, TransportError, type JoinRequest, type Transport, type TransportHost } from './transport.ts';
 import type { OutboxRow, PeerRow } from './store.ts';
 
@@ -129,7 +129,7 @@ export class P2PTransport implements Transport {
         throw new BridgeError(
           504,
           'inviter_unreachable',
-          `could not reach the inviter (${(e as Error).message}). Either their agentmeshd is not running, or this invite was already used, expired or locked: ask for a new one`,
+          `could not reach the inviter (${(e as Error).message}). Either their wokitoki daemon is not running, or this invite was already used, expired or locked: ask for a new one`,
         );
       }
       let reply: P2PFrame;

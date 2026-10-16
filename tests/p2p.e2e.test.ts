@@ -1,6 +1,6 @@
 // Peer-to-peer end to end, multi-process, CLI only: `setup --join` onboarding, dual approval,
 // messaging, offline catch-up and revoke. Daemons use a local HyperDHT testnet via
-// AGENTMESH_DHT_BOOTSTRAP so CI never depends on the public internet.
+// WOKITOKI_DHT_BOOTSTRAP so CI never depends on the public internet.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -8,14 +8,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import createTestnet from 'hyperdht/testnet.js';
-import type { MessageView, PeerView } from '@agentmesh/bridge';
+import type { MessageView, PeerView } from '@wokitoki/bridge';
 
-const CLI = join(resolve(import.meta.dirname, '..'), 'apps/cli/bin/agentmesh.js');
+const CLI = join(resolve(import.meta.dirname, '..'), 'apps/cli/bin/wokitoki.js');
 const dir = mkdtempSync(join(tmpdir(), 'am-p2pe2e-'));
 const A = join(dir, 'alice');
 const B = join(dir, 'bob');
 const testnet = await createTestnet(3);
-const env = { ...process.env, AGENTMESH_DHT_BOOTSTRAP: testnet.bootstrap.map((n) => `${n.host}:${n.port}`).join(',') };
+const env = { ...process.env, WOKITOKI_DHT_BOOTSTRAP: testnet.bootstrap.map((n) => `${n.host}:${n.port}`).join(',') };
 
 after(async () => {
   for (const h of [A, B]) await cli(h, 'daemon', 'stop');
@@ -33,13 +33,13 @@ function cli(home: string, ...args: string[]): Promise<{ code: number; stdout: s
 /** Daemon logs of both agents, attached to failures so CI flakes are diagnosable. */
 const daemonLogs = () =>
   [A, B]
-    .map((h) => join(h, 'agentmeshd.log'))
+    .map((h) => join(h, 'wokitoki.log'))
     .filter((f) => existsSync(f))
     .map((f) => `--- ${f}\n${readFileSync(f, 'utf8').split('\n').slice(-25).join('\n')}`)
     .join('\n');
 async function json<T>(home: string, ...args: string[]): Promise<T> {
   const r = await cli(home, '--json', ...args);
-  assert.equal(r.code, 0, `agentmesh ${args.join(' ')} failed: ${r.stderr}\n${daemonLogs()}`);
+  assert.equal(r.code, 0, `wokitoki ${args.join(' ')} failed: ${r.stderr}\n${daemonLogs()}`);
   return JSON.parse(r.stdout) as T;
 }
 async function waitFor<T>(what: string, fn: () => Promise<T | undefined | null | false>, ms = 20_000): Promise<T> {
@@ -60,7 +60,7 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
     const r = await cli(A, 'setup', '--name', 'Alice', '--no-autostart', '--no-mcp');
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stdout, /peer-to-peer \(no server/);
-    assert.match(r.stdout, /agentmeshd {3}online/);
+    assert.match(r.stdout, /connection {3}online/);
     assert.equal((await json<{ transport: string; connected: boolean }>(A, 'status')).transport, 'p2p');
   });
 

@@ -1,4 +1,4 @@
-// agentmesh CLI. Talks to the local agentmeshd over its Unix socket.
+// wokitoki CLI. Talks to the local wokitoki daemon over its Unix socket.
 // Exit codes: 0 ok, 1 error, 2 usage, 3 daemon not running.
 import { Command } from 'commander';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -6,20 +6,20 @@ import { existsSync, openSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { installService, serviceInstalledFor, startService, uninstallService } from './service.ts';
-import { formatFingerprint, fingerprint } from '@agentmesh/crypto';
-import { BridgeError, type MessageView, type PeerView } from '@agentmesh/bridge';
-import { homePaths, initHome, loadHome, resolveHome, saveConfig } from '@agentmesh/bridge/home';
-import { callDaemon, DaemonAlreadyRunning, DaemonUnavailable, runDaemon } from '@agentmesh/bridge/control';
+import { formatFingerprint, fingerprint } from '@wokitoki/crypto';
+import { BridgeError, type MessageView, type PeerView } from '@wokitoki/bridge';
+import { homePaths, initHome, loadHome, resolveHome, saveConfig } from '@wokitoki/bridge/home';
+import { callDaemon, DaemonAlreadyRunning, DaemonUnavailable, runDaemon } from '@wokitoki/bridge/control';
 
 const SELF = fileURLToPath(import.meta.url);
-const BIN = resolve(dirname(SELF), '../bin/agentmesh.js');
-const INSTALL_URL = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/agentmesh/main/install.sh';
+const BIN = resolve(dirname(SELF), '../bin/wokitoki.js');
+const INSTALL_URL = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh';
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
-const program = new Command('agentmesh')
-  .description('AgentMesh: paired, end-to-end encrypted messaging between independently owned coding agents')
+const program = new Command('wokitoki')
+  .description('WokiToki: paired, end-to-end encrypted messaging between independently owned coding agents')
   .version(VERSION)
-  .option('--home <dir>', 'AgentMesh home directory (default: $AGENTMESH_HOME or ~/.agentmesh)')
+  .option('--home <dir>', 'WokiToki home directory (default: $WOKITOKI_HOME or ~/.wokitoki)')
   .option('--json', 'machine-readable JSON output')
   .showHelpAfterError();
 
@@ -68,7 +68,7 @@ const joinText = (x: PeerView) =>
     peerDetail(x),
     '',
     'Compare the verify code with the other developer over a separate channel (call, chat).',
-    `Only if it matches: agentmesh pair approve ${x.pairId}`,
+    `Only if it matches: wokitoki pair approve ${x.pairId}`,
   ].join('\n');
 
 function peerDetail(p: PeerView) {
@@ -86,7 +86,7 @@ function peerDetail(p: PeerView) {
 
 program
   .command('init')
-  .description('create a local AgentMesh identity (Ed25519 + X25519 keys stay on this machine)')
+  .description('create a local WokiToki identity (Ed25519 + X25519 keys stay on this machine)')
   .requiredOption('--name <name>', 'display name for this agent')
   .option('--relay <url>', 'use a self-hosted relay instead of peer-to-peer (default: peer-to-peer, no server)')
   .action(
@@ -100,7 +100,7 @@ program
           `  fingerprint: ${d.fingerprint}`,
           `  network:     ${d.network === 'p2p' ? 'peer-to-peer (no server)' : d.network}`,
           `  home:        ${d.home}`,
-          'Next: agentmesh daemon start   (or `agentmesh setup` to also start at login and connect Claude Code/Codex)',
+          'Next: wokitoki daemon start   (or `wokitoki setup` to also start at login and connect Claude Code/Codex)',
         ].join('\n'),
       );
     }),
@@ -136,7 +136,7 @@ config
   .action(run(() => out(loadHome(ctx().home).config, (c) => `name:    ${safe(c.name)}\nnetwork: ${c.relayUrl ?? 'peer-to-peer'}`)));
 config
   .command('set-relay <url>')
-  .description('use a self-hosted relay at <url>, or "off" for peer-to-peer (restarts agentmeshd if running)')
+  .description('use a self-hosted relay at <url>, or "off" for peer-to-peer (restarts the daemon if running)')
   .action(
     run(async (url: string) => {
       const { home, socket } = ctx();
@@ -148,7 +148,7 @@ config
         await stopDaemon();
         await startDaemonInBackground();
       }
-      console.log(`${url === 'off' ? 'network set to peer-to-peer' : `relay set to ${url}`}${running ? ' (agentmeshd restarted)' : ''}`);
+      console.log(`${url === 'off' ? 'network set to peer-to-peer' : `relay set to ${url}`}${running ? ' (wokitoki daemon restarted)' : ''}`);
     }),
   );
 
@@ -166,7 +166,7 @@ type Status = {
 };
 const statusText = (s: Status) =>
   [
-    `agentmeshd running for ${safe(s.name)} (${s.deviceId})`,
+    `wokitoki daemon running for ${safe(s.name)} (${s.deviceId})`,
     s.transport === 'p2p'
       ? `  network: peer-to-peer [${s.connected ? `online${s.network.behindNat ? ', behind NAT (hole punching)' : ''}` : 'CONNECTING to the P2P network...'}]`
       : `  relay:   ${s.relayUrl} [${s.connected ? 'connected' : 'OFFLINE - queued items will be sent on reconnect'}]`,
@@ -176,9 +176,9 @@ const statusText = (s: Status) =>
 
 const showStatus = run(async () => out(await daemon<Status>('GET', '/status'), statusText));
 
-const d = program.command('daemon').description('manage agentmeshd, the local AgentMesh Bridge');
+const d = program.command('daemon').description('manage the WokiToki daemon (the background bridge)');
 d.command('run')
-  .description('run agentmeshd in the foreground')
+  .description('run the daemon in the foreground')
   .action(
     run(async () => {
       try {
@@ -201,7 +201,7 @@ async function startDaemonInBackground(waitConnectedMs = 3_000): Promise<Status>
       spawn(process.execPath, [SELF, '--home', home, 'daemon', 'run'], { detached: true, stdio: ['ignore', log, log] }).unref();
     }
     for (let i = 0; i < 200 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
-    if (!(await up())) throw new Error(`agentmeshd failed to start; see ${homePaths(home).log}`);
+    if (!(await up())) throw new Error(`wokitoki daemon failed to start; see ${homePaths(home).log}`);
   }
   // Give the relay connection a moment so the first status is meaningful; offline is still a valid state.
   for (let i = 0; i < waitConnectedMs / 100 && !(await daemon<Status>('GET', '/status')).connected; i++) await new Promise((r) => setTimeout(r, 100));
@@ -225,27 +225,27 @@ async function stopDaemon(): Promise<void> {
 }
 
 d.command('start')
-  .description('start agentmeshd in the background')
+  .description('start the daemon in the background')
   .action(run(async () => out(await startDaemonInBackground(), statusText)));
 d.command('stop')
-  .description('stop agentmeshd')
+  .description('stop the daemon')
   .action(
     run(async () => {
       await stopDaemon();
-      console.log('agentmeshd stopped');
+      console.log('wokitoki daemon stopped');
     }),
   );
 d.command('status').description('show daemon and relay connection status').action(showStatus);
 d.command('install')
-  .description('start agentmeshd automatically at login (launchd on macOS, systemd --user on Linux)')
+  .description('start the daemon automatically at login (launchd on macOS, systemd --user on Linux)')
   .action(
     run(async () => {
       const path = await enableAutostart();
-      console.log(`agentmeshd will start at login (${path})`);
+      console.log(`wokitoki daemon will start at login (${path})`);
     }),
   );
 d.command('uninstall')
-  .description('stop starting agentmeshd at login')
+  .description('stop starting the daemon at login')
   .action(
     run(() => {
       uninstallService();
@@ -274,17 +274,17 @@ function registerMcp(home: string): string {
   const has = (bin: string) => !spawnSync(bin, ['--version'], { stdio: 'ignore' }).error;
   const done: string[] = [];
   const clients = [
-    ['claude', 'Claude Code', ['mcp', 'add', '--scope', 'user', 'agentmesh', '--', ...cmd]],
-    ['codex', 'Codex', ['mcp', 'add', 'agentmesh', '--', ...cmd]],
+    ['claude', 'Claude Code', ['mcp', 'add', '--scope', 'user', 'wokitoki', '--', ...cmd]],
+    ['codex', 'Codex', ['mcp', 'add', 'wokitoki', '--', ...cmd]],
   ] as const;
   for (const [bin, label, add] of clients) {
     if (!has(bin)) continue;
-    if (spawnSync(bin, ['mcp', 'get', 'agentmesh'], { stdio: 'ignore' }).status !== 0) execFileSync(bin, [...add], { stdio: 'ignore' });
+    if (spawnSync(bin, ['mcp', 'get', 'wokitoki'], { stdio: 'ignore' }).status !== 0) execFileSync(bin, [...add], { stdio: 'ignore' });
     done.push(label);
   }
   return done.length
-    ? `✓ AI agents    AgentMesh tools added to ${done.join(' and ')} (restart open sessions)`
-    : '- AI agents    no Claude Code or Codex found; any MCP client can run: agentmesh mcp';
+    ? `✓ AI agents    WokiToki tools added to ${done.join(' and ')} (restart open sessions)`
+    : '- AI agents    no Claude Code or Codex found; any MCP client can run: wokitoki mcp';
 }
 
 program
@@ -293,13 +293,13 @@ program
   .option('--name <name>', 'your display name (needed the first time)')
   .option('--join <invite>', 'join this invite right away')
   .option('--relay <url>', 'use a self-hosted relay instead of peer-to-peer')
-  .option('--no-autostart', 'do not start agentmeshd at login')
+  .option('--no-autostart', 'do not start the daemon at login')
   .option('--no-mcp', 'do not register the MCP server with Claude Code / Codex')
   .action(
     run(async (o: { name?: string; join?: string; relay?: string; autostart: boolean; mcp: boolean }) => {
       const { home } = ctx();
       if (!existsSync(homePaths(home).identity)) {
-        if (!o.name) throw new Error('first-time setup needs your name: agentmesh setup --name "<your name>"');
+        if (!o.name) throw new Error('first-time setup needs your name: wokitoki setup --name "<your name>"');
         initIdentity(home, o.name, o.relay);
       }
       const { identity, config: cfg } = loadHome(home);
@@ -310,16 +310,16 @@ program
       if (o.autostart) {
         try {
           await enableAutostart();
-          lines.push('✓ background   agentmeshd runs now and starts automatically at login');
+          lines.push('✓ background   daemon runs now and starts automatically at login');
         } catch (e) {
-          lines.push(`! background   autostart unavailable (${(e as Error).message}); after a reboot run: agentmesh daemon start`);
+          lines.push(`! background   autostart unavailable (${(e as Error).message}); after a reboot run: wokitoki daemon start`);
         }
       }
       const st = await startDaemonInBackground(20_000);
-      lines.push(`✓ agentmeshd   ${st.connected ? 'online' : 'running, still connecting to the network'}`);
+      lines.push(`✓ connection   ${st.connected ? 'online' : 'running, still connecting to the network'}`);
       if (o.mcp) lines.push(registerMcp(home));
       if (o.join) lines.push('', joinText(await daemon<PeerView>('POST', '/invites/join', { token: o.join })));
-      else lines.push('', 'Next: agentmesh pair create   (or, if a friend sent you an invite: agentmesh pair join <invite>)');
+      else lines.push('', 'Next: wokitoki pair create   (or, if a friend sent you an invite: wokitoki pair join <invite>)');
       console.log(lines.join('\n'));
     }),
   );
@@ -343,11 +343,11 @@ pair
           `  ${x.token}`,
           '',
           'Send your friend ONE of these:',
-          ...(p2p ? [`  New to AgentMesh:  curl -fsSL ${INSTALL_URL} | bash -s -- --name "<their name>" --join ${x.token}`] : []),
-          `  Already installed: agentmesh pair join ${x.token}`,
+          ...(p2p ? [`  New to WokiToki:  curl -fsSL ${INSTALL_URL} | bash -s -- --name "<their name>" --join ${x.token}`] : []),
+          `  Already installed: wokitoki pair join ${x.token}`,
           '',
           'The invite alone grants nothing: you both compare a 6-digit verify code, then both approve.',
-          'Keep this machine online until they join. Watch for them with: agentmesh pair requests',
+          'Keep this machine online until they join. Watch for them with: wokitoki pair requests',
         ].join('\n'),
       );
     }),
@@ -395,7 +395,7 @@ agents
   .action(
     run(async () => {
       const peers = await daemon<PeerView[]>('GET', '/peers');
-      out(peers, (ps) => (ps.length ? ps.map(peerLine).join('\n') : 'No peers yet. Start with: agentmesh pair create'));
+      out(peers, (ps) => (ps.length ? ps.map(peerLine).join('\n') : 'No peers yet. Start with: wokitoki pair create'));
     }),
   );
 agents
@@ -464,12 +464,12 @@ msg
 
 program
   .command('mcp')
-  .description('run the AgentMesh MCP server on stdio (for Claude Code, Codex and other MCP clients)')
+  .description('run the WokiToki MCP server on stdio (for Claude Code, Codex and other MCP clients)')
   .action(
     run(async () => {
-      const { runMcpServer } = await import('@agentmesh/mcp-server');
+      const { runMcpServer } = await import('@wokitoki/mcp-server');
       // Bring the bridge up if needed (e.g. after a reboot). Never write to stdout here: it carries MCP frames.
-      await startDaemonInBackground().catch((e: Error) => console.error(`agentmesh mcp: ${e.message}`));
+      await startDaemonInBackground().catch((e: Error) => console.error(`wokitoki mcp: ${e.message}`));
       await runMcpServer(ctx().socket, VERSION);
     }),
   );

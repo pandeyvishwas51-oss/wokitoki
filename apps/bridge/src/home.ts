@@ -1,11 +1,11 @@
-// Local AgentMesh home: config, private identity, bridge DB and control socket.
+// Local WokiToki home: config, private identity, bridge DB and control socket.
 // ponytail: private keys live in a 0600 file inside a 0700 dir (ssh-style). OS keychain storage is planned (docs/ROADMAP.md).
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import { DisplayName, SignedBundle } from '@agentmesh/protocol';
-import { generateIdentity, type Identity, verifyBundle } from '@agentmesh/crypto';
+import { DisplayName, SignedBundle } from '@wokitoki/protocol';
+import { generateIdentity, type Identity, verifyBundle } from '@wokitoki/crypto';
 
 // No relayUrl = peer-to-peer mode (default). With relayUrl, all traffic goes through that relay.
 export const Config = z.strictObject({ name: DisplayName, relayUrl: z.url({ protocol: /^https?$/ }).optional() });
@@ -19,7 +19,12 @@ const IdentityFile = z.strictObject({
 });
 
 export function resolveHome(explicit?: string): string {
-  return resolve(explicit ?? process.env.AGENTMESH_HOME ?? join(homedir(), '.agentmesh'));
+  const env = process.env.WOKITOKI_HOME ?? process.env.AGENTMESH_HOME; // AGENTMESH_HOME: pre-rename name
+  if (explicit ?? env) return resolve((explicit ?? env)!);
+  // Installs from before the WokiToki rename keep working from their original home.
+  const current = join(homedir(), '.wokitoki');
+  const legacy = join(homedir(), '.agentmesh');
+  return !existsSync(current) && existsSync(join(legacy, 'identity.json')) ? legacy : current;
 }
 
 export function homePaths(home: string) {
@@ -27,8 +32,8 @@ export function homePaths(home: string) {
     config: join(home, 'config.json'),
     identity: join(home, 'identity.json'),
     db: join(home, 'bridge.db'),
-    socket: join(home, 'agentmeshd.sock'),
-    log: join(home, 'agentmeshd.log'),
+    socket: join(home, 'wokitoki.sock'),
+    log: join(home, 'wokitoki.log'),
   };
 }
 
@@ -46,7 +51,7 @@ export function initHome(home: string, config: Config): Identity {
 
 export function loadHome(home: string): { config: Config; identity: Identity } {
   const p = homePaths(home);
-  if (!existsSync(p.identity)) throw new Error(`not initialized: run \`agentmesh init\` (home: ${home})`);
+  if (!existsSync(p.identity)) throw new Error(`not initialized: run \`wokitoki init\` (home: ${home})`);
   // Fail closed like ssh: refuse a private key readable by group/others.
   if (process.platform !== 'win32' && (statSync(p.identity).mode & 0o077) !== 0) {
     throw new Error(`refusing to use ${p.identity}: permissions too open (run: chmod 600 ${p.identity})`);

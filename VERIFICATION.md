@@ -33,11 +33,11 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 | CI on cf6d2f2 | **failed once on ubuntu**: a P2P join stream closed before the reply arrived (not reproducible locally in 6 runs). Fix in c8ed696: idempotent join on the inviter, up to 3 joiner retries on transient errors, close-reason logging, daemon logs attached to e2e failures. |
 | CI on c8ed696, run 3 times | **3 / 3 success** on ubuntu-latest and macos-latest (57 tests) |
 | **Live cross-network run on the public internet** (`p2p-live-check.yml`, run 38932865125): a GitHub-hosted Ubuntu VM ran the public `curl … install.sh \| bash -s -- --join` one-liner and paired with a Mac behind a home NAT. No server, relay or tunnel. | **passed**. Both sides showed verify code `543 256`. VM → Mac message delivered with receipt; Mac → VM reply delivered within 3 s. Both reported `peer-to-peer [online, behind NAT (hole punching)]`. |
-| launchd autostart (`agentmesh setup` on this Mac) | service `running`. After `kill -9`, launchd restarted it. |
+| launchd autostart (`wokitoki setup` on this Mac) | service `running`. After `kill -9`, launchd restarted it. |
 | Supervisor race: `kill -9` while an MCP client auto-starts the daemon | first attempt found a bug: an unsupervised daemon plus a launchd restart loop. Fixed: auto-start goes through the service manager, and "already running" exits 0. Retested: exactly one daemon, supervised by launchd. |
 | `daemon stop` then `daemon start` under launchd (final check) | **bug found**: stop returned when the socket vanished while the process was still exiting, so launchd ignored the restart. Fixed: `/status` reports the pid, and stop waits for the process to exit. ThrottleInterval lowered to 3 s. Retested: 3 + 2 cycles all succeed in about 4 s, exactly one supervised daemon each time, and a kill -9 is restarted. |
 | Concurrent `daemon run` on one home | local run found an intermittent failure (about 1 in 4 runs): both instances could hit SQLite `database is locked` while creating the schema and exit, leaving no daemon. Fixed with a 5 s SQLite busy timeout, so the atomic socket bind is the only arbiter. Retested: 8/8 e2e runs, plus a stress test of 10 rounds × 5 simultaneous starts gave exactly 1 reachable daemon every round. |
-| `claude mcp get agentmesh` / `codex mcp get agentmesh` after `setup` | Claude Code `✔ Connected`; Codex entry present (`enabled: true`) |
+| `claude mcp get wokitoki` / `codex mcp get wokitoki` after `setup` | Claude Code `✔ Connected`; Codex entry present (`enabled: true`) |
 
 Not verified for P2P: two machines both behind strict symmetric/carrier NAT, or a network that blocks UDP (expected to fail; documented, with relay mode as the fallback); systemd autostart on a real Linux desktop (the unit file is written, but only launchd was exercised); Codex actually calling the tools.
 
@@ -45,19 +45,19 @@ Not verified for P2P: two machines both behind strict symmetric/carrier NAT, or 
 
 | Check | Result |
 |---|---|
-| MCP e2e (`tests/m1.e2e.test.ts`): SDK `Client` over stdio → `agentmesh mcp` | 5 tools listed; no pairing, approve or revoke tool exposed; `list_peers` / `send_message` → peer received it; `read_inbox` returns the reply labelled untrusted, then reports nothing unread; unknown peer → `isError`; a stopped daemon is auto-started |
+| MCP e2e (`tests/m1.e2e.test.ts`): SDK `Client` over stdio → `wokitoki mcp` | 5 tools listed; no pairing, approve or revoke tool exposed; `list_peers` / `send_message` → peer received it; `read_inbox` returns the reply labelled untrusted, then reports nothing unread; unknown peer → `isError`; a stopped daemon is auto-started |
 | Real internet path: `scripts/host-relay.sh` (Cloudflare quick tunnel); host identity on `http://127.0.0.1`, friend identity on `https://…trycloudflare.com` | pair, matching verify codes, message, receipt (~300 ms including CLI polling), reply, revoke reaching the friend over WSS: all OK |
 | Same run, first attempt | The home router (192.168.1.1) cached an early NXDOMAIN for the new tunnel hostname for ~60–90 s. The script now waits for tunnel registration and checks reachability via 1.1.1.1. The bridge keeps retrying until DNS resolves. |
 | `./install.sh` in a fresh `git clone` | installs a wrapper, `--version`, `init` and `identity show` work |
-| `claude mcp add --scope user agentmesh -- ~/.local/bin/agentmesh mcp` → `claude mcp get agentmesh` | `Status: ✔ Connected` |
-| `claude -p … --model haiku` calling `agentmesh_get_status` | returned `name=Vishwas connected=true peers_active=0` (real Claude Code tool call) |
+| `claude mcp add --scope user wokitoki -- ~/.local/bin/wokitoki mcp` → `claude mcp get wokitoki` | `Status: ✔ Connected` |
+| `claude -p … --model haiku` calling `wokitoki_get_status` | returned `name=Vishwas connected=true peers_active=0` (real Claude Code tool call) |
 | GitHub Actions CI run 38927556748 (ubuntu-latest + macos-latest, Node 24): typecheck, 43 tests, audit | **success on both** |
 
 Not verified: Codex actually calling the tools (`codex mcp add` syntax was checked against `codex mcp add --help` only); a second physical machine on another network (the tunnel test ran both identities on one Mac, but the friend side really went out through Cloudflare); `install.sh` without pnpm (the `npx pnpm@9.7.0` fallback path).
 
 ## What the tests prove (Milestone 1 flow)
 
-`tests/m1.e2e.test.ts` runs a real relay process and two `agentmeshd` processes with separate homes and identities. It drives them only through the `agentmesh` CLI, with no mocks.
+`tests/m1.e2e.test.ts` runs a real relay process and two the WokiToki daemon processes with separate homes and identities. It drives them only through the `wokitoki` CLI, with no mocks.
 
 1. `init` creates two distinct identities. The home is 0700 and the key file 0600. A second `init` refuses to overwrite. `status` exits 3 while the daemon is down.
 2. `pair create` → `pair join`. Each side shows the other's real fingerprint, and both show the same 6-digit verify code. Reusing the invite fails with "already redeemed".

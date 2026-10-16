@@ -1,18 +1,18 @@
-// Start agentmeshd automatically at login: launchd on macOS, systemd --user on Linux.
-// Restarts only after a crash; `agentmesh daemon stop` (clean exit) is respected until next login.
+// Start wokitoki daemon automatically at login: launchd on macOS, systemd --user on Linux.
+// Restarts only after a crash; `wokitoki daemon stop` (clean exit) is respected until next login.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const LABEL = 'dev.agentmesh.agentmeshd';
+const LABEL = 'dev.wokitoki.daemon';
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sh = (s: string) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
 
 function servicePath(): string {
   if (process.platform === 'darwin') return join(homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`);
-  if (process.platform === 'linux') return join(homedir(), '.config', 'systemd', 'user', 'agentmeshd.service');
+  if (process.platform === 'linux') return join(homedir(), '.config', 'systemd', 'user', 'wokitoki.service');
   throw new Error('autostart is supported on macOS (launchd) and Linux (systemd --user) only');
 }
 
@@ -36,11 +36,11 @@ export function startService(): void {
       execFileSync('launchctl', ['bootstrap', domain, servicePath()], { stdio: 'ignore' }); // not loaded yet
     }
   } else {
-    execFileSync('systemctl', ['--user', 'start', 'agentmeshd.service'], { stdio: 'ignore' });
+    execFileSync('systemctl', ['--user', 'start', 'wokitoki.service'], { stdio: 'ignore' });
   }
 }
 
-/** Installs and starts the login service. argv = full command line of `agentmesh daemon run`. */
+/** Installs and starts the login service. argv = full command line of `wokitoki daemon run`. */
 export function installService(argv: string[], logPath: string): string {
   const path = servicePath();
   mkdirSync(dirname(path), { recursive: true });
@@ -76,7 +76,7 @@ ${argv.map((a) => `    <string>${xml(a)}</string>`).join('\n')}
     writeFileSync(
       path,
       `[Unit]
-Description=AgentMesh Bridge (agentmeshd)
+Description=WokiToki daemon
 After=network-online.target
 
 [Service]
@@ -91,7 +91,7 @@ WantedBy=default.target
 `,
     );
     execFileSync('systemctl', ['--user', 'daemon-reload']);
-    execFileSync('systemctl', ['--user', 'enable', '--now', 'agentmeshd.service']);
+    execFileSync('systemctl', ['--user', 'enable', '--now', 'wokitoki.service']);
   }
   return path;
 }
@@ -106,7 +106,7 @@ export function uninstallService(): void {
     }
   } else {
     try {
-      execFileSync('systemctl', ['--user', 'disable', '--now', 'agentmeshd.service'], { stdio: 'ignore' });
+      execFileSync('systemctl', ['--user', 'disable', '--now', 'wokitoki.service'], { stdio: 'ignore' });
     } catch {
       /* not enabled */
     }

@@ -1,4 +1,4 @@
-// AgentMesh wire protocol v1. Every structure that crosses a process boundary
+// WokiToki wire protocol v1. Every structure that crosses a process boundary
 // (relay HTTP/WS, bridge control socket, decrypted plaintext) is validated here.
 import { z } from 'zod';
 

@@ -1,13 +1,13 @@
 {
-  "name": "@agentmesh/relay",
+  "name": "@wokitoki/relay",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
   "exports": "./src/server.ts",
   "dependencies": {
-    "@agentmesh/crypto": "workspace:*",
-    "@agentmesh/protocol": "workspace:*",
+    "@wokitoki/crypto": "workspace:*",
+    "@wokitoki/protocol": "workspace:*",
     "@fastify/websocket": "11.3.1",
     "fastify": "5.12.5",
     "zod": "4.6.5"

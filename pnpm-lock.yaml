@@ -8,27 +8,27 @@ importers:
 
   .:
     devDependencies:
-      '@agentmesh/bridge':
-        specifier: workspace:*
-        version: link:apps/bridge
-      '@agentmesh/crypto':
-        specifier: workspace:*
-        version: link:packages/crypto
-      '@agentmesh/mcp-server':
-        specifier: workspace:*
-        version: link:packages/mcp-server
-      '@agentmesh/protocol':
-        specifier: workspace:*
-        version: link:packages/protocol
-      '@agentmesh/relay':
-        specifier: workspace:*
-        version: link:apps/relay
       '@modelcontextprotocol/sdk':
         specifier: 1.31.0
         version: 1.31.0(zod@4.6.5)
       '@types/node':
         specifier: 24.19.0
         version: 24.19.0
+      '@wokitoki/bridge':
+        specifier: workspace:*
+        version: link:apps/bridge
+      '@wokitoki/crypto':
+        specifier: workspace:*
+        version: link:packages/crypto
+      '@wokitoki/mcp-server':
+        specifier: workspace:*
+        version: link:packages/mcp-server
+      '@wokitoki/protocol':
+        specifier: workspace:*
+        version: link:packages/protocol
+      '@wokitoki/relay':
+        specifier: workspace:*
+        version: link:apps/relay
       hyperdht:
         specifier: 6.34.0
         version: 6.34.0(bare-url@2.5.5)
@@ -38,10 +38,10 @@ importers:
 
   apps/bridge:
     dependencies:
-      '@agentmesh/crypto':
+      '@wokitoki/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
-      '@agentmesh/protocol':
+      '@wokitoki/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       hyperdht:
@@ -53,13 +53,13 @@ importers:
 
   apps/cli:
     dependencies:
-      '@agentmesh/bridge':
+      '@wokitoki/bridge':
         specifier: workspace:*
         version: link:../bridge
-      '@agentmesh/crypto':
+      '@wokitoki/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
-      '@agentmesh/mcp-server':
+      '@wokitoki/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
       commander:
@@ -68,15 +68,15 @@ importers:
 
   apps/relay:
     dependencies:
-      '@agentmesh/crypto':
-        specifier: workspace:*
-        version: link:../../packages/crypto
-      '@agentmesh/protocol':
-        specifier: workspace:*
-        version: link:../../packages/protocol
       '@fastify/websocket':
         specifier: 11.3.1
         version: 11.3.1
+      '@wokitoki/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
+      '@wokitoki/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       fastify:
         specifier: 5.12.5
         version: 5.12.5
@@ -90,7 +90,7 @@ importers:
 
   packages/crypto:
     dependencies:
-      '@agentmesh/protocol':
+      '@wokitoki/protocol':
         specifier: workspace:*
         version: link:../protocol
       libsodium-wrappers:
@@ -103,12 +103,12 @@ importers:
 
   packages/mcp-server:
     dependencies:
-      '@agentmesh/bridge':
-        specifier: workspace:*
-        version: link:../../apps/bridge
       '@modelcontextprotocol/sdk':
         specifier: 1.31.0
         version: 1.31.0(zod@4.6.5)
+      '@wokitoki/bridge':
+        specifier: workspace:*
+        version: link:../../apps/bridge
       zod:
         specifier: 4.6.5
         version: 4.6.5

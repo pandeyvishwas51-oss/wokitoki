@@ -33,7 +33,7 @@ Device private keys · message plaintext · pairing integrity (who is paired wit
 | Terminal escape injection via message text | CLI escapes control/format characters; names reject them at schema level | protocol test (bidi name) |
 | Oversized or malformed input | strict Zod schemas, body/text/ciphertext caps, mailbox cap 1000 → 429 | protocol + security tests |
 | Local key theft by other OS users | 0700 home, 0600 key/DB/socket, daemon umask 077; refuses keys readable by group or others | security test |
-| Prompt injection via messages | AgentMesh never runs or forwards message content; no execution path exists in M1 | by construction |
+| Prompt injection via messages | WokiToki never runs or forwards message content; no execution path exists in M1 | by construction |
 
 ## Peer-to-peer mode (default)
 
@@ -45,7 +45,7 @@ Device private keys · message plaintext · pairing integrity (who is paired wit
 | Recorded traffic decrypted later | The Noise channel uses ephemeral keys (forward secrecy for the transport). Nothing is stored in transit. |
 | Revoked peer keeps talking | Its key is firewalled immediately. The signed revoke goes out through the outbox and is accepted by the peer, so a peer that ignores it still cannot connect. |
 
-What P2P mode exposes: your peer learns your IP address. DHT nodes see that your key is announced, and lookups reveal which keys are being looked up. On networks that block UDP or use strict symmetric NAT on both ends, no connection is possible and messages stay queued. The same Ed25519 key is used for AgentMesh signatures and as the Noise static key (HyperDHT's own design); the protocols are domain-separated, but this is key reuse across protocols and is disclosed as such.
+What P2P mode exposes: your peer learns your IP address. DHT nodes see that your key is announced, and lookups reveal which keys are being looked up. On networks that block UDP or use strict symmetric NAT on both ends, no connection is possible and messages stay queued. The same Ed25519 key is used for WokiToki signatures and as the Noise static key (HyperDHT's own design); the protocols are domain-separated, but this is key reuse across protocols and is disclosed as such.
 
 ## Known gaps
 

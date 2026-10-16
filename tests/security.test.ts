@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { buildRelay } from '@agentmesh/relay';
-import { Bridge, BridgeError } from '@agentmesh/bridge';
-import { initHome, loadHome } from '@agentmesh/bridge/home';
+import { buildRelay } from '@wokitoki/relay';
+import { Bridge, BridgeError } from '@wokitoki/bridge';
+import { initHome, loadHome } from '@wokitoki/bridge/home';
 import {
   fingerprint,
   generateIdentity,
@@ -22,8 +22,8 @@ import {
   signObject,
   sodium,
   toB64,
-} from '@agentmesh/crypto';
-import { MESSAGE_CONTENT_TYPE, type Envelope, LIMITS } from '@agentmesh/protocol';
+} from '@wokitoki/crypto';
+import { MESSAGE_CONTENT_TYPE, type Envelope, LIMITS } from '@wokitoki/protocol';
 
 const dir = mkdtempSync(join(tmpdir(), 'am-sec-'));
 const relayDb = join(dir, 'relay.db');

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       invite:
-        description: P2P invite (amp2...) from `agentmesh pair create`
+        description: P2P invite (amp2...) from `wokitoki pair create`
         required: true
 permissions:
   contents: read
@@ -24,20 +24,20 @@ jobs:
           INVITE: ${{ inputs.invite }}
         run: |
           curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/install.sh" \
-            | AGENTMESH_REPO="https://github.com/${GITHUB_REPOSITORY}.git" bash -s -- --name "GitHub runner" --join "$INVITE" --no-autostart --no-mcp
+            | WOKITOKI_REPO="https://github.com/${GITHUB_REPOSITORY}.git" bash -s -- --name "GitHub runner" --join "$INVITE" --no-autostart --no-mcp
       - name: Approve, wait for the other side, talk
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           j() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const o=JSON.parse(s);console.log($1)})"; }
-          PAIR=$(agentmesh --json agents ls | j 'o[0].pairId')
-          PEER=$(agentmesh --json agents ls | j 'o[0].name')
-          agentmesh pair approve "$PAIR"
-          for i in $(seq 150); do [ "$(agentmesh --json agents ls | j 'o[0].state')" = active ] && break; sleep 2; done
-          agentmesh agents ls
-          ID=$(agentmesh --json msg send "$PEER" --text "hello from a GitHub Actions machine, peer-to-peer" | j o.id)
-          for i in $(seq 150); do agentmesh --json msg ls | j "o.some(m=>m.direction==='in')" | grep -q true && break; sleep 2; done
-          agentmesh msg ls
-          agentmesh status
-          agentmesh --json msg ls | j "o.find(m=>m.id==='$ID').state" | grep -q delivered
-          agentmesh --json msg ls | j "o.some(m=>m.direction==='in')" | grep -q true
+          PAIR=$(wokitoki --json agents ls | j 'o[0].pairId')
+          PEER=$(wokitoki --json agents ls | j 'o[0].name')
+          wokitoki pair approve "$PAIR"
+          for i in $(seq 150); do [ "$(wokitoki --json agents ls | j 'o[0].state')" = active ] && break; sleep 2; done
+          wokitoki agents ls
+          ID=$(wokitoki --json msg send "$PEER" --text "hello from a GitHub Actions machine, peer-to-peer" | j o.id)
+          for i in $(seq 150); do wokitoki --json msg ls | j "o.some(m=>m.direction==='in')" | grep -q true && break; sleep 2; done
+          wokitoki msg ls
+          wokitoki status
+          wokitoki --json msg ls | j "o.find(m=>m.id==='$ID').state" | grep -q delivered
+          wokitoki --json msg ls | j "o.some(m=>m.direction==='in')" | grep -q true
           echo "LIVE P2P CHECK PASSED"

@@ -8,10 +8,10 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import DHT, { type NodeAddress } from 'hyperdht';
 import createTestnet from 'hyperdht/testnet.js';
-import { Bridge, BridgeError } from '@agentmesh/bridge';
-import { initHome, loadHome } from '@agentmesh/bridge/home';
-import { fromB64, generateIdentity, type Identity, parseInvite, sealEnvelope, sessionKeys, sodium, toB64 } from '@agentmesh/crypto';
-import { MESSAGE_CONTENT_TYPE } from '@agentmesh/protocol';
+import { Bridge, BridgeError } from '@wokitoki/bridge';
+import { initHome, loadHome } from '@wokitoki/bridge/home';
+import { fromB64, generateIdentity, type Identity, parseInvite, sealEnvelope, sessionKeys, sodium, toB64 } from '@wokitoki/crypto';
+import { MESSAGE_CONTENT_TYPE } from '@wokitoki/protocol';
 
 const dir = mkdtempSync(join(tmpdir(), 'am-p2p-'));
 let testnet: Awaited<ReturnType<typeof createTestnet>>;
@@ -247,7 +247,7 @@ test('p2p join is idempotent for the same authenticated joiner (safe retry after
   const carol = generateIdentity('Carol');
   const inv = await alice.bridge.createInvite();
   const p = parseInvite(inv.token);
-  const { joinMac, inviteKeys } = await import('@agentmesh/crypto');
+  const { joinMac, inviteKeys } = await import('@wokitoki/crypto');
   const req = { pairId: p.pairId, joiner: bob.identity.signed, mac: joinMac(inviteKeys(p.secret).macKey, p.pairId, bob.identity.signed) };
   const first = alice.bridge.handleJoin(bob.identity.signed.bundle.signPub, req);
   const again = alice.bridge.handleJoin(bob.identity.signed.bundle.signPub, req);

@@ -1,16 +1,17 @@
 {
-  "name": "@agentmesh/cli",
+  "name": "wokitoki",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
   "bin": {
-    "agentmesh": "./bin/agentmesh.js"
+    "wokitoki": "./bin/wokitoki.js",
+    "agentmesh": "./bin/wokitoki.js"
   },
   "dependencies": {
-    "@agentmesh/bridge": "workspace:*",
-    "@agentmesh/crypto": "workspace:*",
+    "@wokitoki/bridge": "workspace:*",
+    "@wokitoki/crypto": "workspace:*",
     "commander": "15.0.0",
-    "@agentmesh/mcp-server": "workspace:*"
+    "@wokitoki/mcp-server": "workspace:*"
   }
 }

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pandeyvishwas51-oss.github.io/wokitoki/sitemap.xml

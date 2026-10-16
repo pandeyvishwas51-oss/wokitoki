@@ -1,8 +1,8 @@
-// Relay transport: outbound HTTPS + WebSocket to a self-hosted AgentMesh relay that
+// Relay transport: outbound HTTPS + WebSocket to a self-hosted WokiToki relay that
 // stores ciphertext until the recipient acks it (works when peers are never online together).
 import { z } from 'zod';
-import { ServerFrame } from '@agentmesh/protocol';
-import { signObject, type Invite } from '@agentmesh/crypto';
+import { ServerFrame } from '@wokitoki/protocol';
+import { signObject, type Invite } from '@wokitoki/crypto';
 import { TransportError, type JoinRequest, type Transport, type TransportHost } from './transport.ts';
 import type { OutboxRow, PeerRow } from './store.ts';
 

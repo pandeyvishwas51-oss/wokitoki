@@ -1,5 +1,5 @@
 {
-  "name": "@agentmesh/bridge",
+  "name": "@wokitoki/bridge",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
     "./control": "./src/control.ts"
   },
   "dependencies": {
-    "@agentmesh/crypto": "workspace:*",
-    "@agentmesh/protocol": "workspace:*",
+    "@wokitoki/crypto": "workspace:*",
+    "@wokitoki/protocol": "workspace:*",
     "zod": "4.6.5",
     "hyperdht": "6.34.0"
   }

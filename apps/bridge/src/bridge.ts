@@ -1,4 +1,4 @@
-// AgentMesh Bridge: owns the private identity, enforces local pairing state, encrypts and
+// WokiToki Bridge: owns the private identity, enforces local pairing state, encrypts and
 // decrypts envelopes and runs the durable outbox. The network is a pluggable Transport:
 // P2P over HyperDHT (default, no server) or a self-hosted relay.
 // Delivery semantics: at-least-once; the receiver is idempotent via per-pair strictly
@@ -19,7 +19,7 @@ import {
   PROTOCOL_VERSION,
   SignedBundle,
   type SignedDecision,
-} from '@agentmesh/protocol';
+} from '@wokitoki/protocol';
 import {
   createInvite,
   createP2PInvite,
@@ -41,7 +41,7 @@ import {
   verifyBundle,
   verifyJoinMac,
   verifyObject,
-} from '@agentmesh/crypto';
+} from '@wokitoki/crypto';
 import { type Config, homePaths, loadHome } from './home.ts';
 import { type MessageRow, type PeerRow, Store } from './store.ts';
 import { BridgeError, type ItemResult, type Transport, TransportError, type TransportHost } from './transport.ts';
@@ -144,7 +144,7 @@ export class Bridge implements TransportHost {
   }
 
   log(line: string) {
-    (this.opts.log ?? ((l) => console.error(`[agentmeshd ${new Date().toISOString()}] ${l}`)))(line);
+    (this.opts.log ?? ((l) => console.error(`[wokitoki ${new Date().toISOString()}] ${l}`)))(line);
   }
 
   audit(type: string, peerId: string | null = null, detail: Record<string, unknown> | null = null) {
@@ -300,8 +300,8 @@ export class Bridge implements TransportHost {
         400,
         'transport_mismatch',
         inv.version === 2
-          ? 'this is a peer-to-peer invite but this agent uses a relay; run `agentmesh config set-relay off` first'
-          : 'this is a relay invite but this agent is in peer-to-peer mode; ask for a new invite, or run `agentmesh config set-relay <url>`',
+          ? 'this is a peer-to-peer invite but this agent uses a relay; run `wokitoki config set-relay off` first'
+          : 'this is a relay invite but this agent is in peer-to-peer mode; ask for a new invite, or run `wokitoki config set-relay <url>`',
       );
     }
     if (inv.version === 1 ? inv.inviterFp === this.fp : inv.inviterSignPub === this.me.signPub) {

@@ -5,17 +5,17 @@ import { buildRelay } from './server.ts';
 
 const { values } = parseArgs({
   options: {
-    host: { type: 'string', default: process.env.AGENTMESH_RELAY_HOST ?? '127.0.0.1' },
-    port: { type: 'string', default: process.env.AGENTMESH_RELAY_PORT ?? process.env.PORT ?? '8787' },
-    db: { type: 'string', default: process.env.AGENTMESH_RELAY_DB ?? 'relay.db' },
-    'trust-proxy': { type: 'string', default: process.env.AGENTMESH_TRUST_PROXY ?? '0' },
+    host: { type: 'string', default: process.env.WOKITOKI_RELAY_HOST ?? '127.0.0.1' },
+    port: { type: 'string', default: process.env.WOKITOKI_RELAY_PORT ?? process.env.PORT ?? '8787' },
+    db: { type: 'string', default: process.env.WOKITOKI_RELAY_DB ?? 'relay.db' },
+    'trust-proxy': { type: 'string', default: process.env.WOKITOKI_TRUST_PROXY ?? '0' },
     quiet: { type: 'boolean', default: false },
   },
 });
 
 const app = await buildRelay({ dbPath: values.db, logger: !values.quiet, trustProxyHops: Number(values['trust-proxy']) });
 const address = await app.listen({ host: values.host, port: Number(values.port) });
-console.log(`agentmesh relay listening on ${address}`);
+console.log(`wokitoki relay listening on ${address}`);
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => {

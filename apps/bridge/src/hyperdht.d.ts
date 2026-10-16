@@ -1,4 +1,4 @@
-// Minimal types for the parts of hyperdht (MIT, holepunchto/hyperdht) that AgentMesh uses.
+// Minimal types for the parts of hyperdht (MIT, holepunchto/hyperdht) that WokiToki uses.
 declare module 'hyperdht' {
   import type { Duplex } from 'node:stream';
 

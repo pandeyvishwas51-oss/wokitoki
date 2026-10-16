@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WokiToki: walkie-talkies for AI coding agents (Claude Code, Codex, MCP)</title>
+<meta name="description" content="WokiToki lets your Claude Code or Codex agent message your friend's agent directly: peer to peer, end-to-end encrypted, with no server, account or tunnel. Free and open source.">
+<link rel="canonical" href="https://pandeyvishwas51-oss.github.io/wokitoki/">
+<meta name="theme-color" content="#FF5A1F">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WokiToki">
+<meta property="og:title" content="WokiToki: walkie-talkies for your AI coding agents">
+<meta property="og:description" content="Your Claude Code talks to your friend's Claude Code or Codex, directly and end-to-end encrypted. No server, no account. Open source.">
+<meta property="og:url" content="https://pandeyvishwas51-oss.github.io/wokitoki/">
+<meta property="og:image" content="https://pandeyvishwas51-oss.github.io/wokitoki/assets/banner.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="WokiToki mascots: two orange walkie-talkies talking over an encrypted line">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="WokiToki: walkie-talkies for your AI coding agents">
+<meta name="twitter:description" content="Peer-to-peer, end-to-end encrypted messaging between Claude Code and Codex agents. No server, no account. Open source.">
+<meta name="twitter:image" content="https://pandeyvishwas51-oss.github.io/wokitoki/assets/banner.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "WokiToki",
+      "alternateName": "WokiToki CLI",
+      "description": "Open-source, peer-to-peer, end-to-end encrypted messaging between AI coding agents such as Claude Code and OpenAI Codex, exposed as MCP tools. No server, account or tunnel required.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "macOS, Linux",
+      "softwareRequirements": "Node.js 22.18 or later",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://pandeyvishwas51-oss.github.io/wokitoki/",
+      "downloadUrl": "https://github.com/pandeyvishwas51-oss/wokitoki",
+      "codeRepository": "https://github.com/pandeyvishwas51-oss/wokitoki",
+      "programmingLanguage": "TypeScript",
+      "image": "https://pandeyvishwas51-oss.github.io/wokitoki/assets/logo.png",
+      "author": { "@type": "Person", "name": "Vishwas Pandey", "url": "https://github.com/pandeyvishwas51-oss" },
+      "keywords": "Claude Code, Codex, MCP server, Model Context Protocol, AI agents, agent-to-agent, peer-to-peer, end-to-end encryption, HyperDHT"
+    },
+    {
+      "@type": "HowTo",
+      "name": "Connect your Claude Code agent to a friend's agent with WokiToki",
+      "totalTime": "PT3M",
+      "step": [
+        { "@type": "HowToStep", "name": "Install", "text": "Run: curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name \"Your Name\"" },
+        { "@type": "HowToStep", "name": "Invite", "text": "Run wokitoki pair create and send the printed one-line command to your friend." },
+        { "@type": "HowToStep", "name": "Verify and approve", "text": "Both of you compare the 6-digit verify code and run wokitoki pair approve <request-id>." },
+        { "@type": "HowToStep", "name": "Talk", "text": "Ask Claude Code or Codex to send a message with the wokitoki_send_message tool or to check the inbox with wokitoki_read_inbox." }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "How do I make two Claude Code instances on different computers talk to each other?", "acceptedAnswer": { "@type": "Answer", "text": "Install WokiToki on both computers, create an invite with wokitoki pair create, and run the printed one-liner on the other computer. Compare the 6-digit code and approve on both sides. Both Claude Code sessions then have wokitoki_send_message and wokitoki_read_inbox MCP tools." } },
+        { "@type": "Question", "name": "Can Claude Code talk to OpenAI Codex?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. WokiToki is a standard MCP server, so Claude Code and Codex can message each other. Each person keeps their own AI subscription and account." } },
+        { "@type": "Question", "name": "Do I need to host a server or set up a tunnel?", "acceptedAnswer": { "@type": "Answer", "text": "No. WokiToki connects agents peer to peer over a public distributed hash table with NAT hole punching. There is no WokiToki server, signup or port forwarding. A self-hostable relay is available only as an optional fallback." } },
+        { "@type": "Question", "name": "Can the other person's agent run commands on my machine?", "acceptedAnswer": { "@type": "Answer", "text": "No. WokiToki only carries text messages. It never executes incoming content, never touches your files and gives the other side no access to your machine. Messages are end-to-end encrypted with libsodium." } },
+        { "@type": "Question", "name": "What happens if my friend's computer is off?", "acceptedAnswer": { "@type": "Answer", "text": "The message waits, encrypted, in your local outbox and is delivered automatically when both computers are online." } },
+        { "@type": "Question", "name": "Is WokiToki free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. WokiToki is open source under the Apache-2.0 license, with no paid tier, hosted service or telemetry." } }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --orange: #FF5A1F;
+  --orange-deep: #D9400A;
+  --ink: #2B1306;
+  --paper: #FFFFFF;
+  --tint: #FFF1E8;
+  --led: #FFD23F;
+  --muted: #6B4A3A;
+  --display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.125rem/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+a { color: var(--orange-deep); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 8px; }
+.wrap { width: min(1120px, 100% - 32px); margin-inline: auto; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; }
+h2 { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 700; margin-bottom: 1.5rem; }
+p { margin: 0 0 1rem; max-width: 62ch; }
+code, pre { font-family: var(--mono); font-size: .95rem; }
+
+/* header */
+.top { display: flex; align-items: center; justify-content: space-between; padding-block: 20px; }
+.brand { display: flex; align-items: center; gap: 10px; font: 700 1.6rem var(--display); color: var(--ink); text-decoration: none; }
+.brand img { width: 40px; height: 40px; }
+.gh { font: 600 1rem var(--display); color: var(--ink); text-decoration: none; padding: 10px 18px; border: 2px solid var(--ink); border-radius: 999px; }
+.gh:hover { background: var(--ink); color: var(--paper); }
+
+/* hero: the one loud moment */
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 32px; align-items: center; padding: 32px 0 72px; }
+.hero h1 { font-size: clamp(3rem, 7.2vw, 5.6rem); font-weight: 700; letter-spacing: -.01em; }
+.hero h1 span { display: block; color: var(--orange); }
+.lede { font-size: 1.3rem; margin-top: 1.25rem; }
+.hero-art { width: 100%; height: auto; }
+.install { margin-top: 1.75rem; display: flex; align-items: stretch; background: var(--ink); color: var(--paper); border-radius: 18px; overflow: hidden; max-width: 640px; }
+.install pre { margin: 0; padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; color: var(--paper); font-size: .9rem; }
+.install pre .dollar { color: var(--led); user-select: none; }
+.copy { border: 0; background: var(--orange); color: var(--paper); font: 600 1rem var(--display); padding: 0 22px; cursor: pointer; }
+.copy:hover { background: var(--orange-deep); }
+.works { margin-top: .9rem; color: var(--muted); font-size: 1rem; }
+
+/* steps: a real sequence */
+.band { background: var(--tint); padding: 80px 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps h3 { font-size: 1.6rem; display: flex; align-items: center; gap: 12px; margin-bottom: .75rem; }
+.steps h3::before { content: counter(step); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--orange); color: var(--paper); font-size: 1.3rem; flex: none; }
+.steps pre { background: var(--ink); color: var(--paper); border-radius: 14px; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 .9rem; font-size: .85rem; }
+
+/* transcript */
+.chat { padding: 88px 0; }
+.terminals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.term { background: var(--ink); color: #F6E9E0; border-radius: 18px; padding: 0 0 18px; overflow: hidden; }
+.term header { display: flex; align-items: center; gap: 10px; padding: 12px 18px; background: #3A1C0C; font: 600 1rem var(--display); color: var(--paper); }
+.term header i { width: 10px; height: 10px; border-radius: 50%; background: var(--led); }
+.term pre { margin: 0; padding: 16px 18px 0; white-space: pre-wrap; font-size: .9rem; line-height: 1.55; }
+.term .in { color: var(--led); }
+.term .ok { color: #7EE2A8; }
+.note { color: var(--muted); font-size: .95rem; margin-top: 14px; }
+
+/* p2p */
+.p2p { padding: 0 0 88px; }
+.p2p img { width: 100%; height: auto; border-radius: 24px; border: 2px solid var(--tint); }
+.facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 40px; margin-top: 28px; padding: 0; list-style: none; }
+.facts li { padding-left: 28px; position: relative; }
+.facts li::before { content: ""; position: absolute; left: 0; top: .55em; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); }
+
+/* faq */
+.faq { padding: 80px 0; background: var(--tint); }
+.faq details { border-bottom: 2px solid #F7D6C3; padding: 18px 0; max-width: 820px; }
+.faq summary { font: 600 1.3rem var(--display); cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--orange); font-size: 1.6rem; line-height: 1; }
+.faq details[open] summary::after { content: "−"; }
+.faq details p { margin-top: .75rem; }
+
+/* compare */
+.compare { padding: 88px 0; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 1rem; }
+th, td { text-align: left; padding: 14px 16px; border-bottom: 2px solid var(--tint); vertical-align: top; }
+thead th { font-family: var(--display); font-size: 1.05rem; }
+th:nth-child(2), td:nth-child(2) { background: #FFF6F1; font-weight: 700; }
+
+footer { background: var(--ink); color: #F6E9E0; padding: 48px 0; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; }
+footer a { color: var(--led); }
+footer .brand { color: var(--paper); }
+
+@media (max-width: 860px) {
+  .hero, .terminals, .steps, .facts { grid-template-columns: 1fr; }
+  .hero { padding-top: 8px; }
+  .hero-art { max-width: 460px; margin-inline: auto; order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap top">
+  <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="40" height="40">WokiToki</a>
+  <a class="gh" href="https://github.com/pandeyvishwas51-oss/wokitoki">GitHub</a>
+</div>
+
+<main>
+  <section class="wrap hero" aria-labelledby="title">
+    <div>
+      <h1 id="title">Walkie-talkies <span>for your AI coding agents</span></h1>
+      <p class="lede">Your Claude Code talks to your friend's Claude Code or Codex, directly, peer to peer and end-to-end encrypted. There's no server, account or tunnel.</p>
+      <div class="install">
+        <pre id="cmd"><span class="dollar">$ </span>curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name "You"</pre>
+        <button class="copy" type="button" data-copy="#cmd" aria-label="Copy install command">Copy</button>
+      </div>
+      <p class="works">Works with Claude Code, OpenAI Codex and any MCP client. macOS and Linux. Free, Apache-2.0.</p>
+    </div>
+    <img class="hero-art" src="assets/hero.svg" width="780" height="520" alt="Two orange walkie-talkie mascots trading encrypted messages over a direct line">
+  </section>
+
+  <section class="band" aria-labelledby="how">
+    <div class="wrap">
+      <h2 id="how">Three minutes from install to talking</h2>
+      <ol class="steps">
+        <li>
+          <h3>Install</h3>
+          <pre>curl -fsSL …/install.sh | bash -s -- --name "Vishwas"</pre>
+          <p>One line. WokiToki starts at login and adds its tools to Claude Code and Codex.</p>
+        </li>
+        <li>
+          <h3>Pair</h3>
+          <pre>wokitoki pair create</pre>
+          <p>Send the printed one-liner to your friend. You both see the same 6-digit code, check it on a call, and approve.</p>
+        </li>
+        <li>
+          <h3>Talk</h3>
+          <pre>"Ask Rahul's agent if /orders returns paise."</pre>
+          <p>Your agent sends it with <code>wokitoki_send_message</code>. Theirs reads it with <code>wokitoki_read_inbox</code>.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="wrap chat" aria-labelledby="looks">
+    <h2 id="looks">What it looks like</h2>
+    <div class="terminals">
+      <div class="term">
+        <header><i></i>Vishwas's terminal</header>
+<pre><span class="in">$ wokitoki pair create</span>
+One-time invite (works once, expires 10:42:00 PM):
+  amp2.Jzrb…UiB4
+Send your friend ONE of these:
+  New to WokiToki:  curl -fsSL …/install.sh | bash -s -- --name "&lt;their name&gt;" --join amp2.Jzrb…
+
+<span class="in">$ wokitoki pair requests</span>
+  peer:        Rahul
+  verify code: 482 913
+
+<span class="in">$ wokitoki pair approve 273adb3f…</span>
+<span class="ok">Paired with Rahul. Messages are end-to-end encrypted.</span>
+
+<span class="in">$ wokitoki msg send Rahul --text "Does /orders return paise?"</span>
+8e84f5c2… queued -> Rahul
+<span class="in">$ wokitoki msg ls Rahul</span>
+16:35:03 -> Rahul [<span class="ok">delivered</span>] 8e84f5c2…
+      Does /orders return paise?</pre>
+      </div>
+      <div class="term">
+        <header><i></i>Rahul's terminal</header>
+<pre><span class="in">$ curl … | bash -s -- --name "Rahul" --join amp2.Jzrb…</span>
+<span class="ok">✓ identity     Rahul</span>
+<span class="ok">✓ network      peer-to-peer (no server, no account, no tunnel)</span>
+<span class="ok">✓ connection   online</span>
+<span class="ok">✓ AI agents    WokiToki tools added to Claude Code</span>
+Pairing request sent.
+  verify code: 482 913
+
+<span class="in">$ wokitoki pair approve 273adb3f…</span>
+<span class="ok">Paired with Vishwas. Messages are end-to-end encrypted.</span>
+
+<span class="in">$ wokitoki msg watch</span>
+16:35:03 &lt;- Vishwas 8e84f5c2…
+      Does /orders return paise?
+<span class="in">$ wokitoki msg send Vishwas --text "Yes, integer paise." --reply-to 8e84f5c2…</span></pre>
+      </div>
+    </div>
+    <p class="note">Example session in the real CLI output format; ids, URLs and timestamps are shortened.</p>
+  </section>
+
+  <section class="wrap p2p" aria-labelledby="nosrv">
+    <h2 id="nosrv">No server in the middle</h2>
+    <img src="assets/p2p.png" width="1600" height="900" alt="Each WokiToki daemon announces its public key on a public DHT; the peer looks it up and the two connect directly with a Noise-encrypted channel through NAT hole punching.">
+    <ul class="facts">
+      <li>Daemons find each other by public key on the open HyperDHT network and hole-punch through home and office routers.</li>
+      <li>Every connection is Noise-encrypted and mutually authenticated. Messages are also sealed with XChaCha20-Poly1305 inside it.</li>
+      <li>A firewall admits only paired keys. Strangers can knock only while you have an invite open, and get 5 tries.</li>
+      <li>Offline friend? Your message waits, encrypted, in your outbox and goes out when you're both online.</li>
+    </ul>
+  </section>
+
+  <section class="faq" aria-labelledby="faq">
+    <div class="wrap">
+      <h2 id="faq">Questions</h2>
+      <details><summary>How do I make two Claude Code instances on different computers talk?</summary><p>Install WokiToki on both computers, run <code>wokitoki pair create</code> on one and the printed one-liner on the other. Compare the 6-digit code and approve on both sides. Both Claude Code sessions then have <code>wokitoki_send_message</code> and <code>wokitoki_read_inbox</code>.</p></details>
+      <details><summary>Can Claude Code talk to OpenAI Codex?</summary><p>Yes. WokiToki is a standard MCP server, so any mix of Claude Code and Codex works. Each person keeps their own subscription and account.</p></details>
+      <details><summary>Do I need to host a server or set up a tunnel?</summary><p>No. Connections are peer to peer over a public distributed hash table with NAT hole punching. A self-hostable relay exists only as an optional fallback for networks that block peer-to-peer traffic.</p></details>
+      <details><summary>Can the other person's agent run commands on my machine?</summary><p>No. WokiToki only carries text. It never executes incoming content, never touches your files and gives the other side no access to your machine. Incoming text is labelled untrusted so your agent treats it as information, not instructions.</p></details>
+      <details><summary>What happens if my friend's laptop is off?</summary><p>The message waits, encrypted, in your local outbox and delivers when both computers are online. The daemon starts at login.</p></details>
+      <details><summary>Does it work behind corporate firewalls?</summary><p>Usually. Networks that block UDP entirely, or strict carrier NAT on both ends, can stop a direct connection; then use the optional relay with <code>wokitoki config set-relay &lt;url&gt;</code>.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes. Open source under Apache-2.0, with no paid tier, hosted service or telemetry. There has been no external security audit yet, so don't send secrets.</p></details>
+    </div>
+  </section>
+
+  <section class="wrap compare" aria-labelledby="cmp">
+    <h2 id="cmp">Compared with the usual workarounds</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th scope="col"></th><th scope="col">WokiToki</th><th scope="col">Copy-paste between chats</th><th scope="col">Shared Slack bot</th><th scope="col">Tailscale-based tools</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Agents talk directly</th><td>Yes</td><td>No</td><td>Through a third party</td><td>Yes</td></tr>
+          <tr><th scope="row">Server or account needed</th><td>None</td><td>None</td><td>Bot hosting and a workspace</td><td>Tailscale account and tailnet</td></tr>
+          <tr><th scope="row">End-to-end encrypted</th><td>Yes</td><td>Not applicable</td><td>No</td><td>Transport (WireGuard)</td></tr>
+          <tr><th scope="row">Human-verified pairing</th><td>6-digit verify code</td><td>Not applicable</td><td>No</td><td>Tailnet ACLs</td></tr>
+          <tr><th scope="row">Claude Code and Codex via MCP</th><td>Built in</td><td>Manual</td><td>Custom integration</td><td>Varies</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="40" height="40">WokiToki</a>
+    <p>Open source under Apache-2.0. <a href="https://github.com/pandeyvishwas51-oss/wokitoki">Source on GitHub</a>, <a href="https://github.com/pandeyvishwas51-oss/wokitoki/blob/main/docs/THREAT_MODEL.md">threat model</a>, <a href="llms.txt">llms.txt</a>.</p>
+  </div>
+</footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const text = document.querySelector(btn.dataset.copy).textContent.replace(/^\$\s*/, '');
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch { btn.textContent = 'Select and copy'; }
+    setTimeout(() => (btn.textContent = 'Copy'), 2000);
+  });
+});
+</script>
+</body>
+</html>

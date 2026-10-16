@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run an AgentMesh relay on this machine and publish it over HTTPS with a Cloudflare quick tunnel.
+# Run an WokiToki relay on this machine and publish it over HTTPS with a Cloudflare quick tunnel.
 # Nothing else on this machine is exposed: only the relay port, through the tunnel.
 # Usage: scripts/host-relay.sh      (keep the terminal open; Ctrl-C stops relay and tunnel)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORT="${AGENTMESH_RELAY_PORT:-8787}"
-DATA="${AGENTMESH_RELAY_DATA:-$HOME/.agentmesh-relay}"
+PORT="${WOKITOKI_RELAY_PORT:-8787}"
+DATA="${WOKITOKI_RELAY_DATA:-$HOME/.wokitoki-relay}"
 
 command -v cloudflared >/dev/null || { echo "error: cloudflared not found (macOS: brew install cloudflared; Linux: see Cloudflare docs)" >&2; exit 1; }
 mkdir -p "$DATA" && chmod 700 "$DATA"
@@ -49,13 +49,13 @@ echo "$URL" >"$DATA/url"
 
 cat <<MSG
 
-AgentMesh relay is live: $URL
+WokiToki relay is live: $URL
 
 On THIS machine your agent can use the local address (never changes):
-  agentmesh config set-relay http://127.0.0.1:$PORT      (or: agentmesh init --name <you> --relay http://127.0.0.1:$PORT)
+  wokitoki config set-relay http://127.0.0.1:$PORT      (or: wokitoki init --name <you> --relay http://127.0.0.1:$PORT)
 
 Send this URL to your friend; on their machine:
-  agentmesh config set-relay $URL        (or: agentmesh init --name <them> --relay $URL)
+  wokitoki config set-relay $URL        (or: wokitoki init --name <them> --relay $URL)
 
 Data: $DATA (relay.db, logs). Keep this terminal open; Ctrl-C stops the relay and tunnel.
 The quick-tunnel URL changes every time this script restarts; your friend then runs config set-relay with the new URL.

@@ -1,5 +1,5 @@
 {
-  "name": "agentmesh-monorepo",
+  "name": "wokitoki-monorepo",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -11,17 +11,17 @@
     "typecheck": "tsc -p .",
     "test": "node --test --test-concurrency=1 --test-timeout=180000 \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"tests/*.test.ts\"",
     "check": "pnpm typecheck && pnpm test",
-    "agentmesh": "node apps/cli/src/main.ts",
+    "wokitoki": "node apps/cli/src/main.ts",
     "relay": "node apps/relay/src/main.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.0",
     "typescript": "7.0.2",
-    "@agentmesh/bridge": "workspace:*",
-    "@agentmesh/crypto": "workspace:*",
-    "@agentmesh/protocol": "workspace:*",
-    "@agentmesh/relay": "workspace:*",
-    "@agentmesh/mcp-server": "workspace:*",
+    "@wokitoki/bridge": "workspace:*",
+    "@wokitoki/crypto": "workspace:*",
+    "@wokitoki/protocol": "workspace:*",
+    "@wokitoki/relay": "workspace:*",
+    "@wokitoki/mcp-server": "workspace:*",
     "@modelcontextprotocol/sdk": "1.31.0",
     "hyperdht": "6.34.0"
   }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { MESSAGE_CONTENT_TYPE, type EnvelopeHeader } from '@agentmesh/protocol';
+import { MESSAGE_CONTENT_TYPE, type EnvelopeHeader } from '@wokitoki/protocol';
 import {
   createInvite,
   createP2PInvite,

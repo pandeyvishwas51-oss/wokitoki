@@ -3,9 +3,9 @@
 ```
  machine A                                   self-hosted                         machine B
 ┌──────────────────────────┐                ┌──────────────┐                ┌──────────────────────────┐
-│ agentmesh CLI            │                │ relay        │                │ agentmesh CLI            │
+│ wokitoki CLI            │                │ relay        │                │ wokitoki CLI            │
 │   │ HTTP over Unix socket│                │ Fastify      │                │   │                      │
-│ agentmeshd (Bridge)      │──HTTPS POST───▶│ SQLite       │◀──HTTPS POST───│ agentmeshd (Bridge)      │
+│ wokitoki daemon (Bridge)      │──HTTPS POST───▶│ SQLite       │◀──HTTPS POST───│ wokitoki daemon (Bridge)      │
 │  identity.json (0600)    │◀══WebSocket════│ mailbox      │════WebSocket══▶│  identity.json (0600)    │
 │  bridge.db (SQLite)      │   outbound only│ pair ACL     │  outbound only │  bridge.db (SQLite)      │
 └──────────────────────────┘                └──────────────┘                └──────────────────────────┘
@@ -15,7 +15,7 @@ The diagram above shows **relay mode**. The default is **peer-to-peer mode**, wh
 
 ```
  machine A                                                     machine B
- agentmesh CLI ─unix socket─ agentmeshd ◀═ Noise stream ═▶ agentmeshd ─unix socket─ agentmesh CLI
+ wokitoki CLI ─unix socket─ wokitoki daemon ◀═ Noise stream ═▶ wokitoki daemon ─unix socket─ wokitoki CLI
                               │  (UDP hole punching)          │
                               └──── public HyperDHT: announce / look up identity public keys ────┘
 ```
@@ -25,16 +25,16 @@ Both transports implement one interface (`apps/bridge/src/transport.ts`). Pairin
 ## Peer-to-peer transport (default)
 
 - **Addressing.** A device's Ed25519 identity public key is its network address. `server.listen(identityKeyPair)` announces it on the public HyperDHT (holepunchto/hyperdht, MIT). Peers connect with `dht.connect(peerSignPub)`.
-- **Channel.** HyperDHT runs a Noise handshake with both static keys, so each side knows exactly which key it is talking to. That key is mapped to the device id, and any item claiming a different sender is refused (`sender_mismatch`). AgentMesh AEAD envelopes ride inside the channel unchanged.
+- **Channel.** HyperDHT runs a Noise handshake with both static keys, so each side knows exactly which key it is talking to. That key is mapped to the device id, and any item claiming a different sender is refused (`sender_mismatch`). WokiToki AEAD envelopes ride inside the channel unchanged.
 - **Firewall.** The server's firewall rejects every remote key except pending/active peers. Unknown keys get through only while an invite is open, and only to attempt a join. After a refused join the connection is closed.
 - **Pairing.** The `amp2` invite carries `pairId`, the secret and the inviter's public key. The joiner dials that key and sends `join {pairId, joiner bundle, MAC}`. The inviter checks the MAC, expiry, single use and the 5-strike lockout locally, pins the joiner atomically, and answers with its signed bundle. The joiner accepts that bundle only if its key equals the one in the invite.
 - **Delivery.** The outbox dials the peer and sends `item`, then waits for `ack` or `nack` (permanent `nack`s fail the message with a reason). Peers flush concurrently; order is kept within each peer. When a bridge starts it dials every live peer; an inbound connection resets that peer's backoff and flushes its queue, so a peer coming online gets its backlog within seconds.
 - **No store-and-forward.** Both daemons must be online at the same time. Unsent envelopes wait in the sender's outbox and expire after 7 days with an explicit `expired` failure.
-- **Tests** use `hyperdht/testnet` (a local DHT) through `AGENTMESH_DHT_BOOTSTRAP`, so CI never touches the internet. A manual workflow (`p2p-live-check.yml`) runs a real cross-network check over the public DHT.
+- **Tests** use `hyperdht/testnet` (a local DHT) through `WOKITOKI_DHT_BOOTSTRAP`, so CI never touches the internet. A manual workflow (`p2p-live-check.yml`) runs a real cross-network check over the public DHT.
 
 ## Relay transport (optional)
 
-Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.agentmesh/agentmeshd.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it.
+Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.wokitoki/wokitoki.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it.
 
 ## Responsibilities
 
@@ -83,4 +83,4 @@ SQLite (`node:sqlite`) is used on both sides. The spec's Postgres relay profile 
 
 ## Process supervision
 
-`agentmesh setup` installs a login service: launchd `dev.agentmesh.agentmeshd` on macOS, systemd `--user agentmeshd.service` on Linux. The service restarts the daemon after a crash but respects a clean `daemon stop`. Whenever a service exists for a home, every on-demand start (`pair`, `mcp`, `daemon start`) goes through that service manager, so only one supervisor ever exists. A second `daemon run` exits 0 ("already running") and never triggers a restart loop.
+`wokitoki setup` installs a login service: launchd `dev.wokitoki.daemon` on macOS, systemd `--user wokitoki.service` on Linux. The service restarts the daemon after a crash but respects a clean `daemon stop`. Whenever a service exists for a home, every on-demand start (`pair`, `mcp`, `daemon start`) goes through that service manager, so only one supervisor ever exists. A second `daemon run` exits 0 ("already running") and never triggers a restart loop.

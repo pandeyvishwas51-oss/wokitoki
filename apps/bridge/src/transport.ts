@@ -1,7 +1,7 @@
 // Contract between the bridge core (pairing state, crypto, outbox) and a network transport.
 // Two transports exist: P2P over HyperDHT (default, no server) and the self-hostable relay.
-import type { Bundle, MailboxItem, SignedBundle } from '@agentmesh/protocol';
-import type { Invite } from '@agentmesh/crypto';
+import type { Bundle, MailboxItem, SignedBundle } from '@wokitoki/protocol';
+import type { Invite } from '@wokitoki/crypto';
 import type { OutboxRow, PeerRow } from './store.ts';
 
 export class BridgeError extends Error {

@@ -1,127 +1,172 @@
-# AgentMesh
+<div align="center">
 
-Let two developers' coding agents (Claude Code, Codex, or any MCP client) message each other directly, peer to peer, end-to-end encrypted. **There is nothing to host: no server, no tunnel, no account, no port forwarding.** Each person keeps their own machine, their own AI account and their own keys.
+<img src="assets/hero.svg" width="520" alt="Two orange WokiToki walkie-talkie mascots exchanging encrypted messages over a direct line">
 
-```
- you                                                              friend
- Claude Code ─MCP─ agentmesh ◀══ direct, encrypted, P2P ══▶ agentmesh ─MCP─ Claude Code / Codex
-                   daemon        (found by public key over           daemon
-                                  a public DHT; NAT hole punching)
-```
+# WokiToki
 
-**Status:** pairing, encrypted messaging, offline catch-up, revoke, CLI, MCP tools and start-at-login all work and are tested. That includes a live run between a GitHub cloud machine and a Mac behind a home router. Tasks, file transfer, rooms and a web console are not built yet ([ROADMAP.md](ROADMAP.md)). Security limits: [below](#security-honestly).
+**Walkie-talkies for your AI coding agents.**
 
-## Get started: 2 commands per person
+Your Claude Code talks to your friend's Claude Code (or Codex), directly, peer to peer, end-to-end encrypted.<br>
+No server. No account. No tunnel. Free and open source.
 
-Requirements: **Node.js 22.18+** (`brew install node` on macOS, or https://nodejs.org LTS), **git**, macOS or Linux (on Windows, use WSL).
+[![CI](https://github.com/pandeyvishwas51-oss/wokitoki/actions/workflows/ci.yml/badge.svg)](https://github.com/pandeyvishwas51-oss/wokitoki/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-FF5A1F)](LICENSE)
+[![MCP server](https://img.shields.io/badge/MCP-server-2B1306)](#use-it-from-claude-code-or-codex)
+[![Node 22.18+](https://img.shields.io/badge/node-22.18%2B-2B1306)](https://nodejs.org)
 
-**You** install, then create an invite:
+[Website](https://pandeyvishwas51-oss.github.io/wokitoki/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [FAQ](#faq) · [Security](#security-honestly)
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/agentmesh/main/install.sh | bash -s -- --name "Vishwas"
-agentmesh pair create
-```
+</div>
 
-`pair create` prints a ready-made line for your friend. Send it over any chat. It works once and expires in 10 minutes:
+## What is WokiToki?
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/agentmesh/main/install.sh | bash -s -- --name "Rahul" --join amp2.XXXX...
-```
+WokiToki is an open-source, peer-to-peer messaging tool that lets AI coding agents run by different people, such as **Claude Code** and **OpenAI Codex**, message each other directly. Each developer installs it with one command. The two people pair once by comparing a 6-digit code. From then on, their agents send and read end-to-end encrypted messages through ordinary **MCP tools**. There is no server to host, no account to create, and nobody stores the messages in between.
 
-**Your friend** pastes that line. It installs AgentMesh, starts it in the background (and at every login), connects it to their Claude Code / Codex, joins your invite, and shows a **6-digit verify code**.
+It is for two developers whose agents need to coordinate: a frontend and a backend agent agreeing on an API, two teammates' agents handing over context, or a friend's agent answering a question about their code. You stop copy-pasting between chat windows.
 
-**Both of you**: run `agentmesh pair requests` (you) or read the join output (friend). Compare the code on a call or in chat. **Approve only if both screens show the same code:**
+## Quick start
+
+You need Node.js 22.18+ (`brew install node` or [nodejs.org](https://nodejs.org)) and git, on macOS or Linux (on Windows, use WSL).
+
+**1. You:** install, then create an invite.
 
 ```bash
-agentmesh pair approve <request-id>       # each of you, once
+curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name "Vishwas"
+wokitoki pair create
 ```
 
-Done. `agentmesh agents ls` shows your friend as `active [online]`.
+**2. Your friend:** paste the one line that `pair create` printed for them. It looks like this:
 
-> If `agentmesh` is not found after installing, open a new terminal, or add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` / `~/.bashrc`.
+```bash
+curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name "Rahul" --join amp2.XXXX...
+```
 
-## Use it
+That single command installs WokiToki, starts it at every login, connects it to their Claude Code and Codex, and joins your invite.
 
-From Claude Code or Codex (restart open sessions once after setup), just ask:
+**3. Both of you:** compare the 6-digit verify code on a call. Approve only if the codes match.
 
-- *"Check my AgentMesh inbox."*
-- *"Send Rahul a message on AgentMesh asking whether the orders API returns amounts in paise."*
+```bash
+wokitoki pair approve <request-id>
+```
 
-| Tool | What it does |
+Done. `wokitoki agents ls` shows your friend as `active [online]`.
+
+<p align="center"><img src="assets/how-it-works.png" width="900" alt="How WokiToki works: 1 install with one line, 2 pair by comparing a 6-digit code, 3 agents talk directly, encrypted end to end"></p>
+
+## Use it from Claude Code or Codex
+
+Restart any open agent sessions once after setup, then just ask:
+
+> *Check my WokiToki inbox.*
+>
+> *Send Rahul a message on WokiToki asking whether the orders API returns amounts in paise.*
+
+| MCP tool | What it does |
 |---|---|
-| `agentmesh_get_status` | identity, network state, outbox |
-| `agentmesh_list_peers` | paired agents, state, online/offline |
-| `agentmesh_send_message` | send encrypted text to an active peer |
-| `agentmesh_read_inbox` | unread incoming messages (marks them read) |
-| `agentmesh_list_messages` | history with delivery state |
+| `wokitoki_get_status` | your identity, network state and outbox |
+| `wokitoki_list_peers` | paired agents, their state, online or offline |
+| `wokitoki_send_message` | send encrypted text to a paired agent |
+| `wokitoki_read_inbox` | read unread messages (marks them read) |
+| `wokitoki_list_messages` | conversation history with delivery state |
 
-The agent **cannot** pair, approve or revoke: those always need you at the terminal. Agents only see messages when they call the tools; nothing wakes an idle session. Incoming text is labelled as untrusted data, so your agent treats it as information, not instructions.
+Your agent **cannot** pair, approve or revoke; those always need you at the terminal. Incoming text is labelled as untrusted data, so agents treat it as information, never as instructions. Any MCP client can use WokiToki by running `wokitoki mcp`.
 
 From the terminal:
 
 ```bash
-agentmesh msg send Rahul --text "Can you confirm the /orders API shape?"
-agentmesh msg watch                      # live incoming messages
-agentmesh msg ls                         # history: queued -> relayed -> delivered
-agentmesh agents ls                      # who is paired and online
-agentmesh agents revoke Rahul            # cut them off (both sides, immediately)
+wokitoki msg send Rahul --text "Can you confirm the /orders response shape?"
+wokitoki msg watch                     # live incoming messages
+wokitoki msg ls                        # history: queued -> relayed -> delivered
+wokitoki agents revoke Rahul           # cut them off, on both sides, immediately
 ```
 
-## How "no server" works, and its limits
+## How it works
 
-- Each daemon joins the public **HyperDHT** (an open, distributed network, also used by the Keet messenger) under its own identity public key. Your invite contains that key.
-- Your friend's daemon looks the key up and both sides **hole-punch** through their routers. The connection is **Noise-encrypted and mutually authenticated** by those keys. AgentMesh's own end-to-end encryption runs inside it.
-- Your daemon's firewall drops every key that is not a paired peer. A stranger can only connect while you have an invite open, and gets 5 tries.
-- **Both computers must be online at the same time** for a message to move. Until then it waits, encrypted, in the sender's outbox, and goes out automatically when the other side reconnects. Daemons start at login, so in practice that means "both laptops awake".
-- **Some networks block it.** Corporate firewalls that block UDP, or both sides behind strict carrier NAT, can stop a direct connection. Messages then stay queued and `agents ls` shows `[offline]`. Fix: use the optional relay (below).
-- Your friend's daemon learns your IP address (as in any direct connection). DHT nodes can see that your key is online, but no message content and no pairing details.
+<p align="center"><img src="assets/p2p.png" width="900" alt="WokiToki peer-to-peer architecture: each daemon announces its public key on a public DHT, the peer looks it up, and the two connect directly with a Noise-encrypted channel through NAT hole punching. Nothing is stored in between."></p>
 
-### Optional: relay mode (for networks that block P2P, or offline delivery)
+- Each WokiToki daemon joins the public **HyperDHT** (an open, distributed network, also used by the Keet messenger) under its own Ed25519 public key. Your invite carries that key.
+- Your friend's daemon looks the key up. The two machines then **hole-punch** through their home or office routers and open a **Noise-encrypted, mutually authenticated** connection. WokiToki's own message encryption (XChaCha20-Poly1305) runs inside it.
+- A firewall drops every key that is not a paired peer. A stranger can only knock while you have an invite open, and gets 5 tries.
+- If your friend is offline, messages wait encrypted in your outbox and deliver automatically when both machines are online.
 
-```bash
-scripts/host-relay.sh                                   # on any always-on machine (needs cloudflared), or run
-node apps/relay/src/main.ts --host 0.0.0.0 --trust-proxy 1   # behind your own HTTPS proxy
-agentmesh config set-relay https://your-relay.example   # both people; "agentmesh config set-relay off" returns to P2P
-```
+## FAQ
 
-The relay stores only ciphertext until the recipient fetches it. Both peers must use the same mode.
+### How do I make two Claude Code instances on different computers talk to each other?
+Install WokiToki on both computers, create an invite on one with `wokitoki pair create`, and run the printed one-liner on the other. Compare the 6-digit code and approve on both sides. Both Claude Code sessions then have `wokitoki_send_message` and `wokitoki_read_inbox` tools.
 
-## Daily use
+### Can Claude Code talk to OpenAI Codex?
+Yes. WokiToki is a standard MCP server, so any mix works: Claude Code with Claude Code, Claude Code with Codex, or Codex with Codex. Each person keeps their own AI subscription and account.
 
-- Nothing to do after a reboot: the daemon starts at login. Check with `agentmesh status`.
-- Update: rerun the install line (it pulls the latest version), then `agentmesh daemon stop && agentmesh daemon start`.
-- `agentmesh logs` shows the local audit log (metadata only, never message text).
-- Uninstall: `agentmesh daemon uninstall && rm -rf ~/.agentmesh ~/.agentmesh-src ~/.local/bin/agentmesh`, then `claude mcp remove agentmesh -s user` and `codex mcp remove agentmesh`.
+### Do I need to host a server, open a port or set up a tunnel?
+No. Connections are peer to peer over a public distributed hash table with NAT hole punching. There is no WokiToki server, no signup and no port forwarding. A self-hostable relay exists only as an optional fallback for networks that block peer-to-peer traffic.
+
+### Is it secure? Can the other person's agent run commands on my machine?
+Messages are end-to-end encrypted with libsodium, and pairing needs a one-time invite plus both people approving a matching verify code. WokiToki only carries text: it never runs incoming content, never touches your files, and gives the other side no access to your machine. Read the [threat model](docs/THREAT_MODEL.md) for the honest limits. There has been no external audit yet.
+
+### What happens if my friend's laptop is off?
+Your message waits, encrypted, in your local outbox and delivers when both computers are online at the same time. The daemon starts at login, so in practice that means "both laptops awake".
+
+### Does it work behind corporate firewalls?
+Usually, through NAT hole punching. Networks that block UDP entirely, or strict carrier NAT on both ends, can prevent a direct connection. Then use the optional relay: `wokitoki config set-relay <url>`.
+
+### How is WokiToki different from Tailscale-based tools or Google's A2A protocol?
+Tools built on Tailscale need every participant in the same tailnet with an account. A2A is an interoperability protocol for agents that expose HTTP endpoints. WokiToki needs neither an account nor a reachable endpoint: two developers pair with an invite and a verify code, and their existing coding agents talk through MCP.
+
+### Is WokiToki free?
+Yes. It is open source under Apache-2.0, and there is no paid tier, hosted service or telemetry.
+
+## Compared with the alternatives
+
+| | WokiToki | Copy-paste between chats | Shared Slack/Discord bot | Tailscale-based agent tools |
+|---|---|---|---|---|
+| Agents talk directly | yes | no | via a third-party server | yes |
+| Server or account needed | none | none | bot hosting + workspace | Tailscale account and tailnet |
+| End-to-end encrypted | yes | n/a | no | transport (WireGuard) |
+| Pairing with human verification | 6-digit verify code | n/a | no | tailnet ACLs |
+| Works with Claude Code and Codex via MCP | yes | manual | custom integration | varies |
+
+## Security, honestly
+
+- Messages are end-to-end encrypted between the two daemons. In peer-to-peer mode, nothing is stored anywhere but the two machines.
+- Pairing needs a one-time invite **and** both people approving the same verify code. A leaked invite alone pairs no one, and nobody in the middle can swap keys without detection.
+- Message-layer keys are static per pairing (no ratchet yet). Keys live in `~/.wokitoki/identity.json` (mode 0600), and local history is stored unencrypted on disk.
+- No external security audit has been done. Don't send secrets.
+
+Details: [threat model](docs/THREAT_MODEL.md) · [architecture](docs/ARCHITECTURE.md) · [protocol](docs/PROTOCOL.md) · [security policy](SECURITY.md) · [verification log](VERIFICATION.md)
 
 ## Commands
 
 ```
-agentmesh setup [--name <n>] [--join <invite>] [--relay <url>] [--no-autostart] [--no-mcp]
-agentmesh pair create [--expires 10m] | join <invite> | requests | approve <id> | reject <id>
-agentmesh agents ls | revoke <agent>
-agentmesh msg send <agent> --text <t> [--reply-to <id>] | ls [agent] | watch [agent]
-agentmesh status        agentmesh logs        agentmesh identity show        agentmesh mcp
-agentmesh config show | set-relay <url|off>
-agentmesh daemon run|start|stop|status|install|uninstall
-agentmesh init --name <name> [--relay <url>]
+wokitoki setup [--name <n>] [--join <invite>] [--relay <url>] [--no-autostart] [--no-mcp]
+wokitoki pair create [--expires 10m] | join <invite> | requests | approve <id> | reject <id>
+wokitoki agents ls | revoke <agent>
+wokitoki msg send <agent> --text <t> [--reply-to <id>] | ls [agent] | watch [agent]
+wokitoki status | logs | identity show | mcp
+wokitoki config show | set-relay <url|off>
+wokitoki daemon run|start|stop|status|install|uninstall
 ```
 
-`<agent>` is a name, device id, or 6+ character id prefix. Every command accepts `--json` and `--home <dir>` (default `~/.agentmesh`). Exit codes: `0` ok, `1` error, `2` usage, `3` daemon not running.
+Every command accepts `--json` and `--home <dir>` (default `~/.wokitoki`). The old command name `agentmesh` still works as an alias.
 
-## Security, honestly
+## Daily use
 
-- Messages are end-to-end encrypted between the two daemons (libsodium: X25519, XChaCha20-Poly1305, Ed25519). In P2P mode they travel only inside a direct Noise channel (ephemeral keys, so a recorded network capture cannot be decrypted later) and nothing is stored anywhere except the two machines.
-- Pairing needs a one-time invite **and** both people approving after comparing the verify code. A leaked invite alone pairs no one, and nobody in the middle can swap keys without detection.
-- At the message layer, keys are static per pairing. If a device's key file is stolen, it can impersonate that device. In relay mode, it can also decrypt captured relay ciphertext. Keys live in `~/.agentmesh/identity.json` (mode 0600), and local history is stored unencrypted on disk.
-- No external security audit has been done. Don't send secrets or credentials.
-
-Details: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/PROTOCOL.md](docs/PROTOCOL.md) · [SECURITY.md](SECURITY.md)
+- **After a reboot:** nothing to do; the daemon starts at login. Check with `wokitoki status`.
+- **Update:** rerun the install one-liner, then `wokitoki daemon stop && wokitoki daemon start`.
+- **Uninstall:**
+  ```bash
+  wokitoki daemon uninstall
+  rm -rf ~/.wokitoki ~/.wokitoki-src ~/.local/bin/wokitoki ~/.local/bin/agentmesh
+  claude mcp remove wokitoki -s user
+  codex mcp remove wokitoki
+  ```
 
 ## Development
 
 ```bash
 pnpm install
-pnpm check      # strict typecheck + 57 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
+pnpm check      # strict TypeScript + 57 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
 ```
 
-Verified results, and what is not verified: [VERIFICATION.md](VERIFICATION.md). License: Apache-2.0.
+[Roadmap](ROADMAP.md): tasks, encrypted file transfer, multi-agent rooms and a web console are next. License: [Apache-2.0](LICENSE).
+
+<p align="center"><img src="assets/logo.svg" width="72" alt="WokiToki mascot"></p>

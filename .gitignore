@@ -2,5 +2,6 @@ node_modules/
 *.db
 *.db-wal
 *.db-shm
-.agentmesh/
+.wokitoki/
 agentmesh_v2_prototype_and_spec.zip
+_preview/

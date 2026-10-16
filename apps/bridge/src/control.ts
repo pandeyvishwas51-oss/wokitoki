@@ -1,9 +1,9 @@
 // Local control API for the CLI (and later MCP/console): HTTP over a Unix socket inside
-// the 0700 AgentMesh home. No TCP port is opened; filesystem permissions are the auth.
+// the 0700 WokiToki home. No TCP port is opened; filesystem permissions are the auth.
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { z } from 'zod';
-import { Decision } from '@agentmesh/protocol';
+import { Decision } from '@wokitoki/protocol';
 import { Bridge, BridgeError, type BridgeOptions } from './bridge.ts';
 import { homePaths } from './home.ts';
 
@@ -60,7 +60,7 @@ export function startControlServer(bridge: Bridge, socketPath: string, onShutdow
 
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     void (async () => {
-      const url = new URL(req.url ?? '/', 'http://agentmeshd');
+      const url = new URL(req.url ?? '/', 'http://wokitokid');
       const route = routes[`${req.method} ${url.pathname}`];
       try {
         if (!route) throw new BridgeError(404, 'not_found', `no route ${req.method} ${url.pathname}`);
@@ -106,29 +106,29 @@ export function callDaemon<T = unknown>(socketPath: string, method: 'GET' | 'POS
     });
     req.on('error', (e: NodeJS.ErrnoException) => {
       if (e.code === 'ENOENT' || e.code === 'ECONNREFUSED') {
-        reject(new DaemonUnavailable('agentmeshd is not running (start it with `agentmesh daemon start`)'));
+        reject(new DaemonUnavailable('wokitoki daemon is not running (start it with `wokitoki daemon start`)'));
       } else reject(e);
     });
     req.end(body === undefined ? undefined : JSON.stringify(body));
   });
 }
 
-/** Run agentmeshd in the foreground until SIGINT/SIGTERM or POST /shutdown. */
+/** Run wokitoki daemon in the foreground until SIGINT/SIGTERM or POST /shutdown. */
 export async function runDaemon(home: string, opts: BridgeOptions = {}): Promise<void> {
   const { socket } = homePaths(home);
   // macOS sun_path is 104 bytes, Linux 108.
-  if (Buffer.byteLength(socket) > 100) throw new Error(`socket path too long for this OS (${socket}); use a shorter AGENTMESH_HOME`);
+  if (Buffer.byteLength(socket) > 100) throw new Error(`socket path too long for this OS (${socket}); use a shorter WOKITOKI_HOME`);
   if (existsSync(socket)) {
     const alive = await callDaemon(socket, 'GET', '/status').then(
       () => true,
       () => false,
     );
-    if (alive) throw new DaemonAlreadyRunning(`agentmeshd is already running for ${home}`);
+    if (alive) throw new DaemonAlreadyRunning(`wokitoki daemon is already running for ${home}`);
     rmSync(socket, { force: true });
   }
   process.umask(0o077); // DB, WAL and socket files: owner-only
-  // AGENTMESH_DHT_BOOTSTRAP=host:port,host:port points P2P mode at a private DHT (tests, air-gapped LANs).
-  const boot = process.env.AGENTMESH_DHT_BOOTSTRAP;
+  // WOKITOKI_DHT_BOOTSTRAP=host:port,host:port points P2P mode at a private DHT (tests, air-gapped LANs).
+  const boot = process.env.WOKITOKI_DHT_BOOTSTRAP ?? process.env.AGENTMESH_DHT_BOOTSTRAP;
   const dhtBootstrap = boot
     ? boot.split(',').map((hp) => {
         const [host, port] = hp.trim().split(':');
@@ -153,5 +153,5 @@ export async function runDaemon(home: string, opts: BridgeOptions = {}): Promise
   }
   bridge.start();
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => void shutdown().then(() => process.exit(0)));
-  console.log(`agentmeshd ready device=${bridge.me.deviceId} socket=${socket}`);
+  console.log(`wokitoki daemon ready device=${bridge.me.deviceId} socket=${socket}`);
 }

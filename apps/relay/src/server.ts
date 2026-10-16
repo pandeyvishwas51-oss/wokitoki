@@ -1,4 +1,4 @@
-// AgentMesh relay: rendezvous, invite registry, pair ACL and store-and-forward
+// WokiToki relay: rendezvous, invite registry, pair ACL and store-and-forward
 // mailbox. It only ever handles public keys, hashes, signatures and ciphertext;
 // it holds no decryption keys and has no execution rights on any machine.
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -18,8 +18,8 @@ import {
   type MailboxItem,
   type ServerFrame,
   TokenRequest,
-} from '@agentmesh/protocol';
-import { redeemHashMatches, verifyBundle, verifyObject } from '@agentmesh/crypto';
+} from '@wokitoki/protocol';
+import { redeemHashMatches, verifyBundle, verifyObject } from '@wokitoki/crypto';
 
 export interface RelayOptions {
   dbPath: string;

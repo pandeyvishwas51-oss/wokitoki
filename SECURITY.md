@@ -1,6 +1,6 @@
 # Security policy
 
-AgentMesh is pre-release (Milestone 1) and has had **no external security review**. Do not use it for sensitive data yet. Known limitations are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md#known-gaps-not-defended-in-m1).
+WokiToki is pre-release (Milestone 1) and has had **no external security review**. Do not use it for sensitive data yet. Known limitations are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md#known-gaps-not-defended-in-m1).
 
 ## Reporting a vulnerability
 

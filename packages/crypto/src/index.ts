@@ -1,4 +1,4 @@
-// AgentMesh cryptography. Every primitive comes from libsodium (audited);
+// WokiToki cryptography. Every primitive comes from libsodium (audited);
 // this module only composes documented libsodium constructions:
 //   identity      Ed25519 (crypto_sign) + X25519 (crypto_kx)
 //   invite keys   crypto_kdf (BLAKE2b) from a 256-bit invite secret
@@ -15,7 +15,7 @@ import {
   type EnvelopeHeader,
   type SignedBundle,
   PROTOCOL_VERSION,
-} from '@agentmesh/protocol';
+} from '@wokitoki/protocol';
 
 await sodium.ready;
 

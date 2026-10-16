@@ -2,7 +2,7 @@
 // ponytail: plaintext of local messages is protected by 0600 file perms only; at-rest DB encryption is planned.
 import { DatabaseSync } from 'node:sqlite';
 import { chmodSync } from 'node:fs';
-import type { SignedBundle } from '@agentmesh/protocol';
+import type { SignedBundle } from '@wokitoki/protocol';
 
 export type PeerState = 'pending' | 'active' | 'rejected' | 'revoked';
 export type MessageState = 'queued' | 'relayed' | 'delivered' | 'failed' | 'received';
