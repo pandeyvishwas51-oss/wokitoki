@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "node --test --test-concurrency=1 \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"tests/*.test.ts\"",
+    "test": "node --test --test-concurrency=1 --test-timeout=180000 \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"tests/*.test.ts\"",
     "check": "pnpm typecheck && pnpm test",
     "agentmesh": "node apps/cli/src/main.ts",
     "relay": "node apps/relay/src/main.ts"
@@ -22,6 +22,7 @@
     "@agentmesh/protocol": "workspace:*",
     "@agentmesh/relay": "workspace:*",
     "@agentmesh/mcp-server": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.31.0"
+    "@modelcontextprotocol/sdk": "1.31.0",
+    "hyperdht": "6.34.0"
   }
 }

@@ -1,0 +1,242 @@
+// Peer-to-peer mode: real bridges on a local HyperDHT testnet (same code path as the public
+// DHT, minus the internet), plus a raw HyperDHT client playing a malicious peer.
+import { test, after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import DHT, { type NodeAddress } from 'hyperdht';
+import createTestnet from 'hyperdht/testnet.js';
+import { Bridge, BridgeError } from '@agentmesh/bridge';
+import { initHome, loadHome } from '@agentmesh/bridge/home';
+import { fromB64, generateIdentity, type Identity, parseInvite, sealEnvelope, sessionKeys, sodium, toB64 } from '@agentmesh/crypto';
+import { MESSAGE_CONTENT_TYPE } from '@agentmesh/protocol';
+
+const dir = mkdtempSync(join(tmpdir(), 'am-p2p-'));
+let testnet: Awaited<ReturnType<typeof createTestnet>>;
+let bootstrap: NodeAddress[];
+const bridges = new Set<Bridge>();
+
+before(async () => {
+  testnet = await createTestnet(3);
+  bootstrap = testnet.bootstrap;
+});
+
+after(async () => {
+  await Promise.all([...bridges].map((b) => b.stop()));
+  await testnet.destroy();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function waitFor<T>(what: string, fn: () => T | undefined | null | false, timeoutMs = 15_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const v = fn();
+    if (v) return v;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}`);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+interface Agent {
+  bridge: Bridge;
+  identity: Identity;
+  home: string;
+}
+
+async function startBridge(home: string): Promise<Bridge> {
+  const bridge = new Bridge(home, { log: () => {}, flushIntervalMs: 50, dhtBootstrap: bootstrap });
+  bridge.start();
+  bridges.add(bridge);
+  await waitFor('p2p online', () => bridge.connected);
+  return bridge;
+}
+
+async function stopBridge(b: Bridge) {
+  bridges.delete(b);
+  await b.stop();
+}
+
+async function agent(name: string): Promise<Agent> {
+  const home = join(dir, `${name}-${randomUUID().slice(0, 8)}`);
+  initHome(home, { name }); // no relay = peer-to-peer
+  return { bridge: await startBridge(home), identity: loadHome(home).identity, home };
+}
+
+async function pairUp(a: Agent, b: Agent): Promise<string> {
+  const inv = await a.bridge.createInvite();
+  await b.bridge.joinInvite(inv.token);
+  a.bridge.decide(inv.pairId, 'approve');
+  b.bridge.decide(inv.pairId, 'approve');
+  await waitFor('both active', () => a.bridge.listPeers('active').length === 1 && b.bridge.listPeers('active').length === 1);
+  return inv.pairId;
+}
+
+async function expectError(p: Promise<unknown>, status: number, code?: string) {
+  try {
+    await p;
+  } catch (e) {
+    assert.ok(e instanceof BridgeError, `expected BridgeError, got ${String(e)}`);
+    assert.equal(e.status, status, `${e.code}: ${e.message}`);
+    if (code) assert.equal(e.code, code);
+    return;
+  }
+  assert.fail(`expected error ${status}`);
+}
+
+/** Raw HyperDHT client using a given identity: bypasses every bridge-side check on the sending side. */
+async function rawConnect(identity: Identity, to: string) {
+  const node = new DHT({ bootstrap });
+  const stream = node.connect(Buffer.from(fromB64(to)), {
+    keyPair: { publicKey: Buffer.from(fromB64(identity.signed.bundle.signPub)), secretKey: Buffer.from(fromB64(identity.signSk)) },
+  });
+  const opened = await new Promise<boolean>((res) => {
+    stream.once('open', () => res(true));
+    stream.once('error', () => res(false));
+    stream.once('close', () => res(false));
+    setTimeout(() => res(false), 10_000);
+  });
+  const lines: unknown[] = [];
+  let buf = '';
+  stream.on('data', (d: Buffer) => {
+    buf += d.toString();
+    let i: number;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      lines.push(JSON.parse(buf.slice(0, i)));
+      buf = buf.slice(i + 1);
+    }
+  });
+  return {
+    opened,
+    lines,
+    send: (frame: unknown) => stream.write(JSON.stringify(frame) + '\n'),
+    close: async () => {
+      stream.destroy();
+      await node.destroy();
+    },
+  };
+}
+
+test('p2p: invite -> join -> same verify code -> dual approval -> encrypted message, receipt, reply', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  const inv = await alice.bridge.createInvite();
+  assert.match(inv.token, /^amp2\.[A-Za-z0-9_-]{107}$/);
+  assert.equal((parseInvite(inv.token) as { inviterSignPub: string }).inviterSignPub, alice.identity.signed.bundle.signPub);
+
+  const joined = await bob.bridge.joinInvite(inv.token);
+  const req = alice.bridge.listPeers('pending')[0]!; // the join is answered synchronously by the inviter
+  assert.equal(req.verifyCode, joined.verifyCode);
+  assert.equal(joined.fingerprintFull, alice.bridge.fp);
+  assert.equal(req.fingerprintFull, bob.bridge.fp);
+  assert.throws(() => alice.bridge.send('Bob', 'too early'), /pending/);
+
+  alice.bridge.decide(inv.pairId, 'approve');
+  await waitFor('bob sees alice approval', () => bob.bridge.listPeers()[0]?.remoteApproved);
+  bob.bridge.decide(inv.pairId, 'approve');
+  await waitFor('alice active', () => alice.bridge.listPeers('active').length === 1);
+
+  const m = alice.bridge.send('Bob', 'hello over p2p');
+  await waitFor('bob receives', () => bob.bridge.listMessages().some((x) => x.id === m.id && x.text === 'hello over p2p'));
+  await waitFor('receipt', () => alice.bridge.listMessages().find((x) => x.id === m.id)?.state === 'delivered');
+  const r = bob.bridge.send('Alice', 'reply over p2p', m.id);
+  await waitFor('alice receives reply', () => alice.bridge.listMessages().find((x) => x.id === r.id)?.replyTo === m.id);
+  assert.equal(alice.bridge.listPeers()[0]?.online, true);
+});
+
+test('p2p: invite works once, wrong secret locks it after 5 tries, strangers are firewalled after', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  const carol = await agent('Carol');
+  const inv = await alice.bridge.createInvite();
+  await bob.bridge.joinInvite(inv.token);
+  // No invite open any more: the firewall refuses Carol before she can even ask (no oracle).
+  await expectError(carol.bridge.joinInvite(inv.token), 504, 'inviter_unreachable');
+
+  const inv2 = await alice.bridge.createInvite();
+  const p = parseInvite(inv2.token);
+  const forged = 'amp2.' + toB64(Buffer.concat([Buffer.from(p.pairId, 'hex'), sodium.randombytes_buf(32), Buffer.from(fromB64(alice.identity.signed.bundle.signPub))]));
+  for (let i = 0; i < 5; i++) await expectError(carol.bridge.joinInvite(forged), 403, 'invite_invalid');
+  // Locked after 5 failures: even the real secret no longer gets through.
+  await expectError(carol.bridge.joinInvite(inv2.token), 504, 'inviter_unreachable');
+  assert.ok(alice.bridge.listEvents().filter((e) => e.type === 'security.pair_request_forged').length >= 5);
+  assert.equal(alice.bridge.listPeers().filter((x) => x.name === 'Carol').length, 0);
+});
+
+test('p2p firewall: unknown keys cannot even connect unless an invite is open', async () => {
+  const alice = await agent('Alice');
+  const stranger = generateIdentity('Stranger');
+  const closed = await rawConnect(stranger, alice.identity.signed.bundle.signPub);
+  assert.equal(closed.opened, false, 'no open invite -> connection refused');
+  await closed.close();
+
+  await alice.bridge.createInvite();
+  const open = await rawConnect(stranger, alice.identity.signed.bundle.signPub);
+  assert.equal(open.opened, true, 'open invite -> may connect to attempt a join');
+  // ...but anything other than a valid join is refused.
+  open.send({ t: 'item', item: { id: randomUUID(), kind: 'pair_decision', decision: { statement: { t: 'pair-decision', decision: 'revoke', pairId: 'aa'.repeat(16), from: stranger.signed.bundle.deviceId, to: alice.bridge.me.deviceId, ts: 1 }, sig: 'A'.repeat(86) } } });
+  await waitFor('stranger item refused', () => open.lines.some((l) => (l as { code?: string }).code === 'not_paired'));
+  assert.equal(alice.bridge.listEvents().some((e) => e.type === 'pair_revoked_by_peer'), false);
+  await open.close();
+});
+
+test('p2p: a paired peer cannot spoof another sender, and replays are idempotent', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  const pairId = await pairUp(alice, bob);
+  await stopBridge(bob.bridge); // Bob turns malicious and speaks the wire protocol directly
+  const raw = await rawConnect(bob.identity, alice.identity.signed.bundle.signPub);
+  assert.ok(raw.opened);
+  const k = sessionKeys(bob.identity.signed.bundle, bob.identity.kxSk, alice.identity.signed.bundle, pairId);
+  const env = (from: string, seq: number, text: string) =>
+    sealEnvelope(
+      { v: 1, id: randomUUID(), pairId, from, to: alice.bridge.me.deviceId, seq, createdAt: Date.now(), expiresAt: Date.now() + 60_000, contentType: MESSAGE_CONTENT_TYPE },
+      { type: 'text', text },
+      k.tx,
+    );
+  const spoofed = env(generateIdentity('Carol').signed.bundle.deviceId, 100, 'pretending to be carol');
+  raw.send({ t: 'item', item: { id: spoofed.id, kind: 'envelope', envelope: spoofed } });
+  await waitFor('spoof nacked', () => raw.lines.some((l) => (l as { t: string; code?: string }).code === 'sender_mismatch'));
+
+  const legit = env(bob.identity.signed.bundle.deviceId, 100, 'legit raw');
+  raw.send({ t: 'item', item: { id: legit.id, kind: 'envelope', envelope: legit } });
+  raw.send({ t: 'item', item: { id: legit.id, kind: 'envelope', envelope: legit } });
+  await waitFor('two acks', () => raw.lines.filter((l) => (l as { t: string; id?: string }).t === 'ack' && (l as { id: string }).id === legit.id).length === 2);
+  assert.equal(alice.bridge.listMessages().filter((m) => m.text === 'legit raw').length, 1, 'replay did not duplicate');
+  await raw.close();
+});
+
+test('p2p offline: messages wait in the outbox and flow when the peer comes back', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  await pairUp(alice, bob);
+  await stopBridge(bob.bridge);
+  const m = alice.bridge.send('Bob', 'sent while bob was offline');
+  await new Promise((r) => setTimeout(r, 1_500));
+  assert.equal(alice.bridge.listMessages().find((x) => x.id === m.id)?.state, 'queued');
+
+  const bobAgain = await startBridge(bob.home); // restart: same identity, announces itself to Alice
+  await waitFor('bob gets it after coming back', () => bobAgain.listMessages().some((x) => x.id === m.id), 20_000);
+  await waitFor('alice sees delivered', () => alice.bridge.listMessages().find((x) => x.id === m.id)?.state === 'delivered');
+});
+
+test('p2p revoke: both sides closed and the revoked key is firewalled', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  await pairUp(alice, bob);
+  alice.bridge.decide('Bob', 'revoke');
+  await waitFor('bob learns revoke', () => bob.bridge.listPeers()[0]?.state === 'revoked');
+  assert.throws(() => bob.bridge.send('Alice', 'after revoke'), /revoked/);
+  await stopBridge(bob.bridge);
+  const raw = await rawConnect(bob.identity, alice.identity.signed.bundle.signPub);
+  assert.equal(raw.opened, false, 'revoked key cannot connect');
+  await raw.close();
+});
+
+test('p2p join to an unreachable inviter fails clearly', async () => {
+  const bob = await agent('Bob');
+  const ghost = generateIdentity('Ghost');
+  const token = 'amp2.' + toB64(Buffer.concat([sodium.randombytes_buf(16), sodium.randombytes_buf(32), Buffer.from(fromB64(ghost.signed.bundle.signPub))]));
+  await expectError(bob.bridge.joinInvite(token), 504, 'inviter_unreachable');
+});

@@ -12,6 +12,7 @@
   "dependencies": {
     "@agentmesh/crypto": "workspace:*",
     "@agentmesh/protocol": "workspace:*",
-    "zod": "4.6.5"
+    "zod": "4.6.5",
+    "hyperdht": "6.34.0"
   }
 }

@@ -84,37 +84,40 @@ export function formatFingerprint(fp: string): string {
 }
 
 // --- Invites ---------------------------------------------------------------
-// Token = "amp1." + base64url(pairId[16] || secret[32] || inviterFingerprint[32]).
-// The relay only ever sees sha256(redeemToken); macKey never leaves the endpoints,
-// so a relay cannot forge a join, and the fingerprint commitment lets the joiner
-// detect a relay that substitutes the inviter's keys.
+// v1 (relay):  "amp1." + base64url(pairId[16] || secret[32] || inviterFingerprint[32])
+//   The relay only ever sees sha256(redeemToken); macKey never leaves the endpoints, so a relay
+//   cannot forge a join, and the fingerprint commitment lets the joiner detect key substitution.
+// v2 (p2p):    "amp2." + base64url(pairId[16] || secret[32] || inviterSignPub[32])
+//   The signing key is also the inviter's network address; the Noise handshake to it proves
+//   possession of the matching secret key, so there is no rendezvous server to trust at all.
 
-const INVITE_PREFIX = 'amp1.';
+export type Invite =
+  | { version: 1; pairId: string; secret: string; inviterFp: string }
+  | { version: 2; pairId: string; secret: string; inviterSignPub: string };
 
-export interface Invite {
-  pairId: string;
-  secret: string; // base64url, 32 bytes
-  inviterFp: string; // hex, 32 bytes
-}
-
-export function createInvite(inviterFp: string): Invite & { token: string } {
+export function createInvite(inviterFp: string): Extract<Invite, { version: 1 }> & { token: string } {
   const pairId = sodium.randombytes_buf(16);
   const secret = sodium.randombytes_buf(32);
-  const token = INVITE_PREFIX + toB64(Buffer.concat([pairId, secret, Buffer.from(inviterFp, 'hex')]));
-  return { pairId: toHex(pairId), secret: toB64(secret), inviterFp, token };
+  const token = 'amp1.' + toB64(Buffer.concat([pairId, secret, Buffer.from(inviterFp, 'hex')]));
+  return { version: 1, pairId: toHex(pairId), secret: toB64(secret), inviterFp, token };
+}
+
+export function createP2PInvite(inviterSignPub: string): Extract<Invite, { version: 2 }> & { token: string } {
+  const pairId = sodium.randombytes_buf(16);
+  const secret = sodium.randombytes_buf(32);
+  const token = 'amp2.' + toB64(Buffer.concat([pairId, secret, fromB64(inviterSignPub)]));
+  return { version: 2, pairId: toHex(pairId), secret: toB64(secret), inviterSignPub, token };
 }
 
 export function parseInvite(token: string): Invite {
-  const raw = token.trim();
-  if (!raw.startsWith(INVITE_PREFIX)) throw new Error('malformed invite: unknown format');
-  const body = raw.slice(INVITE_PREFIX.length);
-  if (!/^[A-Za-z0-9_-]{107}$/.test(body)) throw new Error('malformed invite: bad encoding or length');
-  const bytes = fromB64(body);
-  return {
-    pairId: toHex(bytes.subarray(0, 16)),
-    secret: toB64(bytes.subarray(16, 48)),
-    inviterFp: toHex(bytes.subarray(48, 80)),
-  };
+  const m = /^amp([12])\.([A-Za-z0-9_-]{107})$/.exec(token.trim());
+  if (!m) throw new Error('malformed invite: expected amp1.<107 chars> or amp2.<107 chars>');
+  const bytes = fromB64(m[2]!);
+  const pairId = toHex(bytes.subarray(0, 16));
+  const secret = toB64(bytes.subarray(16, 48));
+  return m[1] === '1'
+    ? { version: 1, pairId, secret, inviterFp: toHex(bytes.subarray(48, 80)) }
+    : { version: 2, pairId, secret, inviterSignPub: toB64(bytes.subarray(48, 80)) };
 }
 
 export function inviteKeys(secret: string): { redeemToken: string; macKey: Uint8Array } {

@@ -127,7 +127,7 @@ test('wrong invite secret is rejected and the invite locks after 5 failures', as
   const alice = await agent('Alice');
   const bob = await agent('Bob');
   const inv = await alice.bridge.createInvite();
-  const { pairId, inviterFp } = parseInvite(inv.token);
+  const { pairId, inviterFp } = parseInvite(inv.token) as Extract<ReturnType<typeof parseInvite>, { version: 1 }>;
   for (let i = 0; i < 5; i++) {
     await expectError(bob.bridge.joinInvite(forgeToken(pairId, toB64(sodium.randombytes_buf(32)), inviterFp)), 403, 'invite_invalid');
   }
@@ -161,9 +161,11 @@ test('concurrent redemption: exactly one of two joiners wins', async () => {
 
 test('malformed invite tokens are rejected locally', async () => {
   const bob = await agent('Bob');
-  for (const bad of ['', 'hello', 'amp1.', 'amp1.' + 'A'.repeat(106), 'amp2.' + 'A'.repeat(107)]) {
+  for (const bad of ['', 'hello', 'amp1.', 'amp1.' + 'A'.repeat(106), 'amp3.' + 'A'.repeat(107)]) {
     await expectError(bob.bridge.joinInvite(bad), 400, 'invalid_invite');
   }
+  // A well-formed peer-to-peer invite is refused by a relay-mode agent with a clear message.
+  await expectError(bob.bridge.joinInvite('amp2.' + 'A'.repeat(107)), 400, 'transport_mismatch');
 });
 
 test('redeem attempts are rate limited per device', async () => {

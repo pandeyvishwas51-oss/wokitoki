@@ -113,6 +113,9 @@ export class Store {
       | { pair_id: string; secret: string | null; expires_at: number; state: string }
       | undefined;
   }
+  hasOpenInvite(now: number): boolean {
+    return !!this.db.prepare(`SELECT 1 FROM invites WHERE state = 'open' AND expires_at > ? LIMIT 1`).get(now);
+  }
   closeInvite(pairId: string, state: 'used' | 'failed') {
     // The secret is useless after one redemption; don't keep it around.
     this.db.prepare('UPDATE invites SET state = ?, secret = NULL WHERE pair_id = ?').run(state, pairId);
@@ -203,8 +206,9 @@ export class Store {
   retryOutbox(rowid: number, attempts: number, nextAt: number) {
     this.db.prepare('UPDATE outbox SET attempts = ?, next_at = ? WHERE rowid = ?').run(attempts, nextAt, rowid);
   }
-  resetOutboxBackoff() {
-    this.db.prepare('UPDATE outbox SET next_at = 0').run();
+  resetOutboxBackoff(peerId?: string) {
+    if (peerId) this.db.prepare('UPDATE outbox SET next_at = 0 WHERE peer_id = ?').run(peerId);
+    else this.db.prepare('UPDATE outbox SET next_at = 0').run();
   }
   dropQueuedEnvelopes(peerId: string) {
     this.db.prepare(`DELETE FROM outbox WHERE peer_id = ? AND kind = 'envelope'`).run(peerId);

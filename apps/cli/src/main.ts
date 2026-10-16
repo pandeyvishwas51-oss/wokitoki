@@ -1,15 +1,19 @@
 // agentmesh CLI. Talks to the local agentmeshd over its Unix socket.
 // Exit codes: 0 ok, 1 error, 2 usage, 3 daemon not running.
 import { Command } from 'commander';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, openSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { installService, serviceInstalled, uninstallService } from './service.ts';
 import { formatFingerprint, fingerprint } from '@agentmesh/crypto';
 import { BridgeError, type MessageView, type PeerView } from '@agentmesh/bridge';
 import { homePaths, initHome, loadHome, resolveHome, saveConfig } from '@agentmesh/bridge/home';
 import { callDaemon, DaemonUnavailable, runDaemon } from '@agentmesh/bridge/control';
 
 const SELF = fileURLToPath(import.meta.url);
+const BIN = resolve(dirname(SELF), '../bin/agentmesh.js');
+const INSTALL_URL = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/agentmesh/main/install.sh';
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 const program = new Command('agentmesh')
@@ -54,8 +58,18 @@ function parseDuration(s: string): number {
 
 function peerLine(p: PeerView) {
   const approvals = p.state === 'pending' ? `  you:${p.localApproved ? 'approved' : 'waiting'} peer:${p.remoteApproved ? 'approved' : 'waiting'}` : '';
-  return `${p.deviceId}  ${safe(p.name).padEnd(20)} ${p.state.padEnd(8)}${approvals}`;
+  const online = p.online === null ? '' : p.online ? '  [online]' : '  [offline]';
+  return `${p.deviceId}  ${safe(p.name).padEnd(20)} ${p.state.padEnd(8)}${approvals}${p.state === 'active' ? online : ''}`;
 }
+
+const joinText = (x: PeerView) =>
+  [
+    'Pairing request sent.',
+    peerDetail(x),
+    '',
+    'Compare the verify code with the other developer over a separate channel (call, chat).',
+    `Only if it matches: agentmesh pair approve ${x.pairId}`,
+  ].join('\n');
 
 function peerDetail(p: PeerView) {
   return [
@@ -74,21 +88,31 @@ program
   .command('init')
   .description('create a local AgentMesh identity (Ed25519 + X25519 keys stay on this machine)')
   .requiredOption('--name <name>', 'display name for this agent')
-  .option('--relay <url>', 'relay URL', 'http://127.0.0.1:8787')
+  .option('--relay <url>', 'use a self-hosted relay instead of peer-to-peer (default: peer-to-peer, no server)')
   .action(
-    run((o: { name: string; relay: string }) => {
-      const { home, json } = ctx();
-      const id = initHome(home, { name: o.name, relayUrl: o.relay });
-      const host = new URL(o.relay).hostname;
-      if (!json && o.relay.startsWith('http:') && !['127.0.0.1', 'localhost', '[::1]'].includes(host)) {
-        console.error('warning: relay URL is not TLS. Use https:// for any relay beyond this machine.');
-      }
-      const b = id.signed.bundle;
-      out({ deviceId: b.deviceId, name: b.name, fingerprint: formatFingerprint(fingerprint(b)), home }, (d) =>
-        [`Initialized ${safe(d.name)}`, `  device:      ${d.deviceId}`, `  fingerprint: ${d.fingerprint}`, `  home:        ${d.home}`, 'Next: agentmesh daemon start'].join('\n'),
+    run((o: { name: string; relay?: string }) => {
+      const { home } = ctx();
+      const b = initIdentity(home, o.name, o.relay).signed.bundle;
+      out({ deviceId: b.deviceId, name: b.name, fingerprint: formatFingerprint(fingerprint(b)), network: o.relay ?? 'p2p', home }, (d) =>
+        [
+          `Initialized ${safe(d.name)}`,
+          `  device:      ${d.deviceId}`,
+          `  fingerprint: ${d.fingerprint}`,
+          `  network:     ${d.network === 'p2p' ? 'peer-to-peer (no server)' : d.network}`,
+          `  home:        ${d.home}`,
+          'Next: agentmesh daemon start   (or `agentmesh setup` to also start at login and connect Claude Code/Codex)',
+        ].join('\n'),
       );
     }),
   );
+
+function initIdentity(home: string, name: string, relay?: string) {
+  const id = initHome(home, { name, ...(relay ? { relayUrl: relay } : {}) });
+  if (relay && relay.startsWith('http:') && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(relay).hostname)) {
+    console.error('warning: relay URL is not TLS. Use https:// for any relay beyond this machine.');
+  }
+  return id;
+}
 
 program
   .command('identity')
@@ -99,8 +123,8 @@ program
     run(() => {
       const { identity, config } = loadHome(ctx().home);
       const b = identity.signed.bundle;
-      out({ deviceId: b.deviceId, name: b.name, fingerprint: formatFingerprint(fingerprint(b)), fingerprintFull: fingerprint(b), relayUrl: config.relayUrl }, (d) =>
-        [`${safe(d.name)}`, `  device:      ${d.deviceId}`, `  fingerprint: ${d.fingerprint}`, `  relay:       ${d.relayUrl}`].join('\n'),
+      out({ deviceId: b.deviceId, name: b.name, fingerprint: formatFingerprint(fingerprint(b)), fingerprintFull: fingerprint(b), relayUrl: config.relayUrl ?? null }, (d) =>
+        [`${safe(d.name)}`, `  device:      ${d.deviceId}`, `  fingerprint: ${d.fingerprint}`, `  network:     ${d.relayUrl ?? 'peer-to-peer'}`].join('\n'),
       );
     }),
   );
@@ -109,31 +133,43 @@ const config = program.command('config').description('local configuration');
 config
   .command('show')
   .description('show configuration')
-  .action(run(() => out(loadHome(ctx().home).config, (c) => `name:  ${safe(c.name)}\nrelay: ${c.relayUrl}`)));
+  .action(run(() => out(loadHome(ctx().home).config, (c) => `name:    ${safe(c.name)}\nnetwork: ${c.relayUrl ?? 'peer-to-peer'}`)));
 config
   .command('set-relay <url>')
-  .description('point this agent at a different relay URL (restarts agentmeshd if it is running)')
+  .description('use a self-hosted relay at <url>, or "off" for peer-to-peer (restarts agentmeshd if running)')
   .action(
     run(async (url: string) => {
       const { home, socket } = ctx();
       const { config: current } = loadHome(home);
-      saveConfig(home, { ...current, relayUrl: url });
+      const { relayUrl: _old, ...rest } = current;
+      saveConfig(home, url === 'off' ? rest : { ...rest, relayUrl: url });
       const running = await callDaemon(socket, 'GET', '/status').then(() => true, () => false);
       if (running) {
         await stopDaemon();
         await startDaemonInBackground();
       }
-      console.log(`relay set to ${url}${running ? ' (agentmeshd restarted)' : ''}`);
+      console.log(`${url === 'off' ? 'network set to peer-to-peer' : `relay set to ${url}`}${running ? ' (agentmeshd restarted)' : ''}`);
     }),
   );
 
 // ------------------------------------------------------------------ daemon
 
-type Status = { deviceId: string; name: string; connected: boolean; outbox: number; relayUrl: string; peers: Record<string, number> };
+type Status = {
+  deviceId: string;
+  name: string;
+  connected: boolean;
+  outbox: number;
+  transport: 'p2p' | 'relay';
+  relayUrl: string | null;
+  network: { behindNat?: boolean | null };
+  peers: Record<string, number>;
+};
 const statusText = (s: Status) =>
   [
     `agentmeshd running for ${safe(s.name)} (${s.deviceId})`,
-    `  relay:   ${s.relayUrl} [${s.connected ? 'connected' : 'OFFLINE - queued items will be sent on reconnect'}]`,
+    s.transport === 'p2p'
+      ? `  network: peer-to-peer [${s.connected ? `online${s.network.behindNat ? ', behind NAT (hole punching)' : ''}` : 'CONNECTING to the P2P network...'}]`
+      : `  relay:   ${s.relayUrl} [${s.connected ? 'connected' : 'OFFLINE - queued items will be sent on reconnect'}]`,
     `  outbox:  ${s.outbox} pending`,
     `  peers:   ${s.peers.active} active, ${s.peers.pending} pending, ${s.peers.revoked} revoked`,
   ].join('\n');
@@ -144,7 +180,7 @@ const d = program.command('daemon').description('manage agentmeshd, the local Ag
 d.command('run')
   .description('run agentmeshd in the foreground')
   .action(run(() => runDaemon(ctx().home)));
-async function startDaemonInBackground(): Promise<Status> {
+async function startDaemonInBackground(waitConnectedMs = 3_000): Promise<Status> {
   const { home, socket } = ctx();
   loadHome(home); // fail fast with a clear message if not initialized
   const up = () => callDaemon(socket, 'GET', '/status').then(() => true, () => false);
@@ -155,7 +191,7 @@ async function startDaemonInBackground(): Promise<Status> {
     if (!(await up())) throw new Error(`agentmeshd failed to start; see ${homePaths(home).log}`);
   }
   // Give the relay connection a moment so the first status is meaningful; offline is still a valid state.
-  for (let i = 0; i < 30 && !(await daemon<Status>('GET', '/status')).connected; i++) await new Promise((r) => setTimeout(r, 100));
+  for (let i = 0; i < waitConnectedMs / 100 && !(await daemon<Status>('GET', '/status')).connected; i++) await new Promise((r) => setTimeout(r, 100));
   return daemon<Status>('GET', '/status');
 }
 
@@ -176,7 +212,93 @@ d.command('stop')
     }),
   );
 d.command('status').description('show daemon and relay connection status').action(showStatus);
+d.command('install')
+  .description('start agentmeshd automatically at login (launchd on macOS, systemd --user on Linux)')
+  .action(
+    run(async () => {
+      const path = await enableAutostart();
+      console.log(`agentmeshd will start at login (${path})`);
+    }),
+  );
+d.command('uninstall')
+  .description('stop starting agentmeshd at login')
+  .action(
+    run(() => {
+      uninstallService();
+      console.log('autostart removed');
+    }),
+  );
+
+async function enableAutostart(): Promise<string> {
+  const { home, socket } = ctx();
+  loadHome(home);
+  // Hand over from a manually started daemon to the service manager.
+  if (await callDaemon(socket, 'GET', '/status').then(() => true, () => false)) await stopDaemon();
+  const path = installService([process.execPath, BIN, '--home', home, 'daemon', 'run'], homePaths(home).log);
+  for (let i = 0; i < 100 && !(await callDaemon(socket, 'GET', '/status').then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+  return path;
+}
 program.command('status').description('show daemon and relay connection status').action(showStatus);
+
+/** Pairing needs a running, connected bridge; start it on demand (P2P bootstrap can take a few seconds). */
+async function ensureDaemon(): Promise<void> {
+  await startDaemonInBackground(20_000);
+}
+
+function registerMcp(home: string): string {
+  const cmd = [process.execPath, BIN, '--home', home, 'mcp'];
+  const has = (bin: string) => !spawnSync(bin, ['--version'], { stdio: 'ignore' }).error;
+  const done: string[] = [];
+  const clients = [
+    ['claude', 'Claude Code', ['mcp', 'add', '--scope', 'user', 'agentmesh', '--', ...cmd]],
+    ['codex', 'Codex', ['mcp', 'add', 'agentmesh', '--', ...cmd]],
+  ] as const;
+  for (const [bin, label, add] of clients) {
+    if (!has(bin)) continue;
+    if (spawnSync(bin, ['mcp', 'get', 'agentmesh'], { stdio: 'ignore' }).status !== 0) execFileSync(bin, [...add], { stdio: 'ignore' });
+    done.push(label);
+  }
+  return done.length
+    ? `✓ AI agents    AgentMesh tools added to ${done.join(' and ')} (restart open sessions)`
+    : '- AI agents    no Claude Code or Codex found; any MCP client can run: agentmesh mcp';
+}
+
+program
+  .command('setup')
+  .description('one step: create identity, start at login, connect Claude Code/Codex, optionally join an invite')
+  .option('--name <name>', 'your display name (needed the first time)')
+  .option('--join <invite>', 'join this invite right away')
+  .option('--relay <url>', 'use a self-hosted relay instead of peer-to-peer')
+  .option('--no-autostart', 'do not start agentmeshd at login')
+  .option('--no-mcp', 'do not register the MCP server with Claude Code / Codex')
+  .action(
+    run(async (o: { name?: string; join?: string; relay?: string; autostart: boolean; mcp: boolean }) => {
+      const { home } = ctx();
+      if (!existsSync(homePaths(home).identity)) {
+        if (!o.name) throw new Error('first-time setup needs your name: agentmesh setup --name "<your name>"');
+        initIdentity(home, o.name, o.relay);
+      }
+      const { identity, config: cfg } = loadHome(home);
+      const lines = [
+        `✓ identity     ${safe(identity.signed.bundle.name)} (fingerprint ${formatFingerprint(fingerprint(identity.signed.bundle))})`,
+        `✓ network      ${cfg.relayUrl ? `relay ${cfg.relayUrl}` : 'peer-to-peer (no server, no account, no tunnel)'}`,
+      ];
+      if (o.autostart) {
+        try {
+          await enableAutostart();
+          lines.push('✓ background   agentmeshd runs now and starts automatically at login');
+        } catch (e) {
+          lines.push(`! background   autostart unavailable (${(e as Error).message}); after a reboot run: agentmesh daemon start`);
+        }
+      }
+      const st = await startDaemonInBackground(20_000);
+      lines.push(`✓ agentmeshd   ${st.connected ? 'online' : 'running, still connecting to the network'}`);
+      if (o.mcp) lines.push(registerMcp(home));
+      if (o.join) lines.push('', joinText(await daemon<PeerView>('POST', '/invites/join', { token: o.join })));
+      else lines.push('', 'Next: agentmesh pair create   (or, if a friend sent you an invite: agentmesh pair join <invite>)');
+      console.log(lines.join('\n'));
+    }),
+  );
 
 // ------------------------------------------------------------------ pairing
 
@@ -187,16 +309,21 @@ pair
   .option('--expires <duration>', 'invite lifetime (30s..1h)', '10m')
   .action(
     run(async (o: { expires: string }) => {
+      await ensureDaemon();
       const r = await daemon<{ token: string; pairId: string; expiresAt: number }>('POST', '/invites', { ttlMs: parseDuration(o.expires) });
+      const p2p = r.token.startsWith('amp2.');
       out(r, (x) =>
         [
-          'One-time invite (send it over a channel you trust; it expires and works once):',
+          `One-time invite (works once, expires ${new Date(x.expiresAt).toLocaleTimeString()}):`,
           '',
           `  ${x.token}`,
           '',
-          `Expires: ${new Date(x.expiresAt).toISOString()}`,
-          'The invite does NOT grant access by itself: you will both compare a verify code and approve.',
-          'Watch for the request with: agentmesh pair requests',
+          'Send your friend ONE of these:',
+          ...(p2p ? [`  New to AgentMesh:  curl -fsSL ${INSTALL_URL} | bash -s -- --name "<their name>" --join ${x.token}`] : []),
+          `  Already installed: agentmesh pair join ${x.token}`,
+          '',
+          'The invite alone grants nothing: you both compare a 6-digit verify code, then both approve.',
+          'Keep this machine online until they join. Watch for them with: agentmesh pair requests',
         ].join('\n'),
       );
     }),
@@ -206,16 +333,8 @@ pair
   .description('redeem an invite created by another agent')
   .action(
     run(async (token: string) => {
-      const p = await daemon<PeerView>('POST', '/invites/join', { token });
-      out(p, (x) =>
-        [
-          'Pairing request sent.',
-          peerDetail(x),
-          '',
-          'Compare the verify code with the other developer over a separate channel (call, chat).',
-          `Only if it matches: agentmesh pair approve ${x.pairId}`,
-        ].join('\n'),
-      );
+      await ensureDaemon();
+      out(await daemon<PeerView>('POST', '/invites/join', { token }), joinText);
     }),
   );
 pair

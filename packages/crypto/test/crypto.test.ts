@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { MESSAGE_CONTENT_TYPE, type EnvelopeHeader } from '@agentmesh/protocol';
 import {
   createInvite,
+  createP2PInvite,
   fingerprint,
   generateIdentity,
   inviteKeys,
@@ -57,8 +58,10 @@ test('identity bundle is self-signed and tamper-evident', () => {
 test('invite token round-trips and rejects malformed input', () => {
   const alice = generateIdentity('Alice');
   const inv = createInvite(fingerprint(alice.signed.bundle));
-  assert.deepEqual(parseInvite(inv.token), { pairId: inv.pairId, secret: inv.secret, inviterFp: inv.inviterFp });
-  assert.throws(() => parseInvite('amp2.' + inv.token.slice(5)), /malformed/);
+  assert.deepEqual(parseInvite(inv.token), { version: 1, pairId: inv.pairId, secret: inv.secret, inviterFp: inv.inviterFp });
+  const p2p = createP2PInvite(alice.signed.bundle.signPub);
+  assert.deepEqual(parseInvite(p2p.token), { version: 2, pairId: p2p.pairId, secret: p2p.secret, inviterSignPub: alice.signed.bundle.signPub });
+  assert.throws(() => parseInvite('amp3.' + inv.token.slice(5)), /malformed/);
   assert.throws(() => parseInvite(inv.token.slice(0, -1)), /malformed/);
   assert.throws(() => parseInvite(inv.token + 'A'), /malformed/);
   assert.throws(() => parseInvite('amp1.' + '!'.repeat(107)), /malformed/);

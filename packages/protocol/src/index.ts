@@ -139,6 +139,20 @@ export const ServerFrame = z.discriminatedUnion('t', [
 ]);
 export type ServerFrame = z.infer<typeof ServerFrame>;
 
+// --- Peer-to-peer frames (newline-delimited JSON inside a Noise-encrypted HyperDHT stream) ---
+
+export const P2P_MAX_FRAME_BYTES = 160 * 1024;
+
+export const P2PFrame = z.discriminatedUnion('t', [
+  z.strictObject({ t: z.literal('item'), item: MailboxItem }),
+  z.strictObject({ t: z.literal('ack'), id: Id }),
+  z.strictObject({ t: z.literal('nack'), id: Id, code: z.string().max(64), message: z.string().max(500), permanent: z.boolean() }),
+  z.strictObject({ t: z.literal('join'), pairId: PairId, joiner: SignedBundle, mac: b64(32) }),
+  z.strictObject({ t: z.literal('join_ok'), pairId: PairId, inviter: SignedBundle }),
+  z.strictObject({ t: z.literal('join_err'), pairId: PairId, status: z.number().int(), code: z.string().max(64), message: z.string().max(500) }),
+]);
+export type P2PFrame = z.infer<typeof P2PFrame>;
+
 // Deterministic JSON: object keys sorted recursively. Used for signatures and AEAD associated data.
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(sortKeys(value));

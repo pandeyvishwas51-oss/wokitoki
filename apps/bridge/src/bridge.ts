@@ -1,10 +1,13 @@
-// AgentMesh Bridge: owns the private identity, keeps an outbound relay connection,
-// enforces local pairing state, encrypts/decrypts envelopes and runs the durable outbox.
-// Delivery semantics: at-least-once from relay; receiver is idempotent via per-pair
-// strictly increasing sequence numbers (seq <= last seen is dropped as duplicate/replay).
+// AgentMesh Bridge: owns the private identity, enforces local pairing state, encrypts and
+// decrypts envelopes and runs the durable outbox. The network is a pluggable Transport:
+// P2P over HyperDHT (default, no server) or a self-hosted relay.
+// Delivery semantics: at-least-once; the receiver is idempotent via per-pair strictly
+// increasing sequence numbers (seq <= last seen is dropped as duplicate/replay).
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import type { NodeAddress } from 'hyperdht';
 import {
+  type Bundle,
   type Decision,
   type DecisionStatement,
   type Envelope,
@@ -14,15 +17,16 @@ import {
   MESSAGE_CONTENT_TYPE,
   Payload,
   PROTOCOL_VERSION,
-  ServerFrame,
   SignedBundle,
-  type Bundle,
   type SignedDecision,
 } from '@agentmesh/protocol';
 import {
   createInvite,
+  createP2PInvite,
+  deviceIdFor,
   fingerprint,
   formatFingerprint,
+  fromB64,
   type Identity,
   inviteKeys,
   joinMac,
@@ -40,28 +44,20 @@ import {
 } from '@agentmesh/crypto';
 import { type Config, homePaths, loadHome } from './home.ts';
 import { type MessageRow, type PeerRow, Store } from './store.ts';
+import { BridgeError, type ItemResult, type Transport, TransportError, type TransportHost } from './transport.ts';
+import { P2PTransport } from './p2p-transport.ts';
+import { RelayTransport } from './relay-transport.ts';
 
-export class BridgeError extends Error {
-  readonly status: number;
-  readonly code: string;
-  constructor(status: number, code: string, message: string = code) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+export { BridgeError, TransportError } from './transport.ts';
 
-/** status 0 = relay unreachable. */
-export class RelayError extends BridgeError {}
-
-// Relay answers that retrying the same request can never fix.
-const PERMANENT = new Set([400, 403, 404, 409, 410, 413, 423]);
-const RECONNECT_MIN_MS = 250;
+const MAX_JOIN_FAILURES = 5;
 
 export interface BridgeOptions {
   reconnectMaxMs?: number;
   flushIntervalMs?: number;
   log?: (line: string) => void;
+  /** P2P only: DHT bootstrap nodes (tests use a local testnet). Default: public HyperDHT. */
+  dhtBootstrap?: NodeAddress[];
 }
 
 export interface PeerView {
@@ -75,6 +71,8 @@ export interface PeerView {
   localApproved: boolean;
   remoteApproved: boolean;
   role: PeerRow['role'];
+  /** P2P: live connection to this peer right now. null on the relay transport. */
+  online: boolean | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -92,25 +90,22 @@ export interface MessageView {
   createdAt: number;
 }
 
-export class Bridge {
+export class Bridge implements TransportHost {
   readonly config: Config;
   readonly store: Store;
   readonly me: Bundle;
   readonly fp: string;
-  connected = false;
+  readonly transport: Transport;
 
   private readonly identity: Identity;
   private readonly opts: BridgeOptions;
   private readonly keys = new Map<string, SessionKeys>();
+  // ponytail: failed-join counters live in memory; a daemon restart resets them. Invites expire in <=1h anyway.
+  private readonly joinFailures = new Map<string, number>();
   private stopped = false;
-  private ws?: WebSocket;
-  private token?: string;
-  private tokenPromise?: Promise<string>;
   private flushing?: Promise<void>;
   private flushAgain = false;
   private flushTimer?: NodeJS.Timeout;
-  private loop?: Promise<void>;
-  private wake?: () => void;
 
   constructor(home: string, opts: BridgeOptions = {}) {
     const { config, identity } = loadHome(home);
@@ -120,25 +115,40 @@ export class Bridge {
     this.fp = fingerprint(this.me);
     this.opts = opts;
     this.store = new Store(homePaths(home).db);
+    this.transport = config.relayUrl
+      ? new RelayTransport(this, config.relayUrl, opts.reconnectMaxMs)
+      : new P2PTransport(this, opts.dhtBootstrap);
+  }
+
+  get signSk(): string {
+    return this.identity.signSk;
+  }
+  get signedBundle(): SignedBundle {
+    return this.identity.signed;
+  }
+  get connected(): boolean {
+    return this.transport.online();
   }
 
   start(): void {
-    this.loop = this.connectLoop();
+    this.transport.start();
     this.flushTimer = setInterval(() => void this.flush(), this.opts.flushIntervalMs ?? 1_000);
   }
 
   async stop(): Promise<void> {
     this.stopped = true;
     clearInterval(this.flushTimer);
-    this.ws?.close();
-    this.wake?.();
-    await this.loop;
+    await this.transport.stop();
     await this.flushing;
     this.store.close();
   }
 
-  private log(line: string) {
+  log(line: string) {
     (this.opts.log ?? ((l) => console.error(`[agentmeshd ${new Date().toISOString()}] ${l}`)))(line);
+  }
+
+  audit(type: string, peerId: string | null = null, detail: Record<string, unknown> | null = null) {
+    if (!this.stopped) this.store.audit(type, peerId, detail);
   }
 
   // ------------------------------------------------------------------ views
@@ -149,7 +159,8 @@ export class Bridge {
       name: this.me.name,
       fingerprint: formatFingerprint(this.fp),
       fingerprintFull: this.fp,
-      relayUrl: this.config.relayUrl,
+      transport: this.transport.kind,
+      relayUrl: this.config.relayUrl ?? null,
     };
   }
 
@@ -159,6 +170,7 @@ export class Bridge {
     return {
       ...this.identityView(),
       connected: this.connected,
+      network: this.transport.details(),
       outbox: this.store.listOutbox().length,
       peers: { pending: count('pending'), active: count('active'), rejected: count('rejected'), revoked: count('revoked') },
     };
@@ -176,6 +188,7 @@ export class Bridge {
       localApproved: p.local_ok === 1,
       remoteApproved: p.remote_ok === 1,
       role: p.role,
+      online: this.transport.isPeerConnected(p.device_id),
       createdAt: p.created_at,
       updatedAt: p.updated_at,
     };
@@ -229,17 +242,49 @@ export class Bridge {
     return matches[0];
   }
 
+  // ------------------------------------------------- transport host callbacks
+
+  livePeers(): PeerRow[] {
+    return this.store.listPeers().filter((p) => p.state === 'pending' || p.state === 'active');
+  }
+
+  signPubOf(peer: PeerRow): string {
+    return (JSON.parse(peer.signed_bundle) as SignedBundle).bundle.signPub;
+  }
+
+  isLivePeer(deviceId: string): boolean {
+    const p = this.store.getPeer(deviceId);
+    return !!p && (p.state === 'pending' || p.state === 'active');
+  }
+
+  /** P2P firewall: pending/active peers always; unknown keys only while an invite is open. */
+  allowInbound(remoteSignPub: string): boolean {
+    const peer = this.store.getPeer(deviceIdFor(fromB64(remoteSignPub)));
+    if (peer) return peer.state === 'pending' || peer.state === 'active';
+    return this.store.hasOpenInvite(Date.now());
+  }
+
+  peerOnline(deviceId: string): void {
+    this.store.resetOutboxBackoff(deviceId);
+    void this.flush();
+  }
+
+  transportReady(): void {
+    this.store.resetOutboxBackoff();
+    void this.flush();
+  }
+
   // ---------------------------------------------------------------- pairing
 
   async createInvite(ttlMs: number = LIMITS.inviteTtlDefaultMs) {
     if (!Number.isInteger(ttlMs) || ttlMs < LIMITS.inviteTtlMinMs || ttlMs > LIMITS.inviteTtlMaxMs) {
       throw new BridgeError(400, 'invalid_ttl', `invite expiry must be between ${LIMITS.inviteTtlMinMs / 1000}s and ${LIMITS.inviteTtlMaxMs / 60_000}m`);
     }
-    const inv = createInvite(this.fp);
+    const inv = this.transport.kind === 'p2p' ? createP2PInvite(this.me.signPub) : createInvite(this.fp);
     const expiresAt = Date.now() + ttlMs;
-    await this.api('/v1/invites', { pairId: inv.pairId, redeemHash: redeemHash(inviteKeys(inv.secret).redeemToken), expiresAt });
+    await this.transport.publishInvite(inv.pairId, redeemHash(inviteKeys(inv.secret).redeemToken), expiresAt);
     this.store.addInvite(inv.pairId, inv.secret, expiresAt);
-    this.store.audit('invite_created', null, { pairId: inv.pairId, expiresAt });
+    this.audit('invite_created', null, { pairId: inv.pairId, expiresAt });
     return { token: inv.token, pairId: inv.pairId, expiresAt };
   }
 
@@ -250,21 +295,33 @@ export class Bridge {
     } catch (e) {
       throw new BridgeError(400, 'invalid_invite', (e as Error).message);
     }
-    if (inv.inviterFp === this.fp) throw new BridgeError(400, 'self_pair', 'this invite was created by this device');
+    if ((inv.version === 2) !== (this.transport.kind === 'p2p')) {
+      throw new BridgeError(
+        400,
+        'transport_mismatch',
+        inv.version === 2
+          ? 'this is a peer-to-peer invite but this agent uses a relay; run `agentmesh config set-relay off` first'
+          : 'this is a relay invite but this agent is in peer-to-peer mode; ask for a new invite, or run `agentmesh config set-relay <url>`',
+      );
+    }
+    if (inv.version === 1 ? inv.inviterFp === this.fp : inv.inviterSignPub === this.me.signPub) {
+      throw new BridgeError(400, 'self_pair', 'this invite was created by this device');
+    }
     const { redeemToken, macKey } = inviteKeys(inv.secret);
-    const res = await this.api<{ inviter: unknown }>('/v1/invites/redeem', {
+    const res = await this.transport.redeem(inv, {
       pairId: inv.pairId,
       redeemToken,
       joiner: this.identity.signed,
       mac: joinMac(macKey, inv.pairId, this.identity.signed),
     });
-    // The invite commits to the inviter's fingerprint: a relay cannot substitute another key.
-    const parsed = SignedBundle.safeParse(res.inviter);
-    if (!parsed.success || !verifyBundle(parsed.data) || fingerprint(parsed.data.bundle) !== inv.inviterFp) {
+    // The invite commits to the inviter's key: nobody in the middle can substitute another one.
+    const parsed = SignedBundle.safeParse(res);
+    const committed = (b: Bundle) => (inv.version === 1 ? fingerprint(b) === inv.inviterFp : b.signPub === inv.inviterSignPub);
+    if (!parsed.success || !verifyBundle(parsed.data) || !committed(parsed.data.bundle)) {
       const claimed = parsed.success ? parsed.data.bundle.deviceId : null;
-      this.store.audit('security.inviter_mismatch', claimed, { pairId: inv.pairId });
+      this.audit('security.inviter_mismatch', claimed, { pairId: inv.pairId });
       if (claimed) this.enqueueDecision(inv.pairId, claimed, 'reject');
-      throw new BridgeError(502, 'inviter_mismatch', 'relay returned an inviter identity that does not match the invite; pairing aborted');
+      throw new BridgeError(502, 'inviter_mismatch', 'the inviter identity returned does not match the invite; pairing aborted');
     }
     const inviter = parsed.data;
     const peerFp = fingerprint(inviter.bundle);
@@ -277,37 +334,70 @@ export class Bridge {
       sas: sas(inv.pairId, peerFp, this.fp),
     });
     if (!ok) throw new BridgeError(409, 'already_paired', 'a pending or active pairing with this device already exists');
-    this.store.audit('pair_joined', inviter.bundle.deviceId, { pairId: inv.pairId });
+    this.audit('pair_joined', inviter.bundle.deviceId, { pairId: inv.pairId });
+    void this.flush();
     return this.peerView(this.mustPeer(inviter.bundle.deviceId));
   }
 
-  /** approve / reject a pending pairing, or revoke a pending/active one. Applied locally at once, then sent to the relay via the outbox. */
+  /** P2P inviter side: the joiner reached us directly over an authenticated stream. */
+  handleJoin(remoteSignPub: string, req: { pairId: string; joiner: SignedBundle; mac: string }): SignedBundle {
+    const { pairId, joiner, mac } = req;
+    const joinerId = joiner.bundle.deviceId;
+    if (joiner.bundle.signPub !== remoteSignPub || !verifyBundle(joiner)) {
+      throw new BridgeError(403, 'identity_mismatch', 'joiner bundle does not match the connecting key');
+    }
+    const inv = this.store.getInvite(pairId);
+    if (!inv) throw new BridgeError(404, 'invite_not_found', 'invalid invite');
+    if (inv.state === 'failed') throw new BridgeError(423, 'invite_locked', 'invite locked after repeated failed attempts');
+    if (inv.state !== 'open' || !inv.secret) throw new BridgeError(409, 'invite_used', 'invite already redeemed');
+    if (inv.expires_at <= Date.now()) throw new BridgeError(410, 'invite_expired', 'invite expired');
+    if (!verifyJoinMac(inviteKeys(inv.secret).macKey, pairId, joiner, mac)) {
+      const failures = (this.joinFailures.get(pairId) ?? 0) + 1;
+      this.joinFailures.set(pairId, failures);
+      if (failures >= MAX_JOIN_FAILURES) this.store.closeInvite(pairId, 'failed');
+      this.audit('security.pair_request_forged', joinerId, { pairId, failures });
+      throw new BridgeError(403, 'invite_invalid', 'invalid invite secret');
+    }
+    if (joinerId === this.me.deviceId) throw new BridgeError(400, 'self_pair', 'cannot pair a device with itself');
+    this.store.tx(() => {
+      const peerFp = fingerprint(joiner.bundle);
+      if (!this.store.putPendingPeer({ deviceId: joinerId, pairId, role: 'inviter', signed: joiner, fingerprint: peerFp, sas: sas(pairId, this.fp, peerFp) })) {
+        throw new BridgeError(409, 'already_paired', 'these devices already have a pending or active pairing');
+      }
+      this.store.closeInvite(pairId, 'used'); // single use: atomic with the peer insert
+      this.audit('pair_request_received', joinerId, { pairId });
+    });
+    return this.identity.signed;
+  }
+
+  /** approve / reject a pending pairing, or revoke a pending/active one. Applied locally at once, then sent via the outbox. */
   decide(ref: string, decision: Decision): PeerView {
     const peer = this.resolvePeer(ref);
-    return this.store.tx(() => {
+    const view = this.store.tx(() => {
       if (decision === 'approve') {
         if (peer.state !== 'pending') throw new BridgeError(409, 'not_pending', `pairing with ${peer.name} is ${peer.state}`);
         if (!peer.local_ok) {
           const active = peer.remote_ok === 1;
           this.store.updatePeer(peer.device_id, active ? { local_ok: 1, state: 'active' } : { local_ok: 1 });
           this.enqueueDecision(peer.pair_id, peer.device_id, 'approve');
-          this.store.audit(active ? 'pair_active' : 'pair_local_approved', peer.device_id, { pairId: peer.pair_id });
+          this.audit(active ? 'pair_active' : 'pair_local_approved', peer.device_id, { pairId: peer.pair_id });
         }
       } else if (decision === 'reject') {
         if (peer.state !== 'pending') throw new BridgeError(409, 'not_pending', `pairing with ${peer.name} is ${peer.state}; use revoke`);
         this.closePeer(peer, 'rejected');
         this.enqueueDecision(peer.pair_id, peer.device_id, 'reject');
-        this.store.audit('pair_rejected', peer.device_id, { pairId: peer.pair_id });
+        this.audit('pair_rejected', peer.device_id, { pairId: peer.pair_id });
       } else {
         if (peer.state !== 'pending' && peer.state !== 'active') {
           throw new BridgeError(409, 'already_closed', `pairing with ${peer.name} is already ${peer.state}`);
         }
         this.closePeer(peer, 'revoked');
         this.enqueueDecision(peer.pair_id, peer.device_id, 'revoke');
-        this.store.audit('pair_revoked', peer.device_id, { pairId: peer.pair_id });
+        this.audit('pair_revoked', peer.device_id, { pairId: peer.pair_id });
       }
       return this.peerView(this.mustPeer(peer.device_id));
     });
+    return view;
   }
 
   // -------------------------------------------------------------- messaging
@@ -324,55 +414,57 @@ export class Bridge {
     this.store.tx(() => {
       this.store.addMessage({ id, peer_id: peer.device_id, pair_id: peer.pair_id, direction: 'out', text, reply_to: replyTo ?? null, state: 'queued' });
       this.enqueueEnvelope(peer.device_id, payload.data, id);
-      this.store.audit('message_sent', peer.device_id, { id });
+      this.audit('message_sent', peer.device_id, { id });
     });
     return this.listMessages(peer.device_id).find((m) => m.id === id)!;
   }
 
   // ------------------------------------------------------- inbound handling
 
-  /** Returns true when the item is fully handled (or permanently rejected) and may be acked. */
-  handleItem(item: MailboxItem): boolean {
+  handleItem(item: MailboxItem, authenticatedSender?: string): ItemResult {
     try {
+      if (authenticatedSender) {
+        // P2P: the Noise handshake proved who is talking; the item must not claim otherwise.
+        const claimed =
+          item.kind === 'envelope' ? item.envelope.from : item.kind === 'pair_decision' ? item.decision.statement.from : item.joiner.bundle.deviceId;
+        if (claimed !== authenticatedSender || item.kind === 'pair_request') {
+          this.audit('security.sender_mismatch', authenticatedSender, { kind: item.kind });
+          return { ok: false, permanent: true, code: 'sender_mismatch' };
+        }
+      }
       if (item.kind === 'pair_request') this.onPairRequest(item);
       else if (item.kind === 'pair_decision') this.onDecision(item.decision);
-      else this.onEnvelope(item.envelope);
-      return true;
+      else return this.onEnvelope(item.envelope);
+      return { ok: true };
     } catch (e) {
       this.log(`failed to process ${item.kind} ${item.id}: ${(e as Error).message}`);
-      return false;
+      return { ok: false, permanent: false, code: 'internal' };
     }
   }
 
+  /** Relay transport only: the relay forwards a redeemed invite. */
   private onPairRequest(item: Extract<MailboxItem, { kind: 'pair_request' }>) {
     const { pairId, joiner, mac } = item;
     const joinerId = joiner.bundle.deviceId;
     const inv = this.store.getInvite(pairId);
     if (!inv || inv.state !== 'open' || !inv.secret) {
-      this.store.audit('pair_request_unexpected', joinerId, { pairId });
+      this.audit('pair_request_unexpected', joinerId, { pairId });
       return;
     }
     // MAC key never left the two endpoints: a relay-forged or substituted joiner fails here.
     if (!verifyBundle(joiner) || !verifyJoinMac(inviteKeys(inv.secret).macKey, pairId, joiner, mac)) {
       this.store.tx(() => {
         this.store.closeInvite(pairId, 'failed');
-        this.store.audit('security.pair_request_forged', joinerId, { pairId });
+        this.audit('security.pair_request_forged', joinerId, { pairId });
         this.enqueueDecision(pairId, joinerId, 'reject');
       });
       return;
     }
     const peerFp = fingerprint(joiner.bundle);
     this.store.tx(() => {
-      const ok = this.store.putPendingPeer({
-        deviceId: joinerId,
-        pairId,
-        role: 'inviter',
-        signed: joiner,
-        fingerprint: peerFp,
-        sas: sas(pairId, this.fp, peerFp),
-      });
+      const ok = this.store.putPendingPeer({ deviceId: joinerId, pairId, role: 'inviter', signed: joiner, fingerprint: peerFp, sas: sas(pairId, this.fp, peerFp) });
       this.store.closeInvite(pairId, 'used');
-      this.store.audit(ok ? 'pair_request_received' : 'pair_request_duplicate_peer', joinerId, { pairId });
+      this.audit(ok ? 'pair_request_received' : 'pair_request_duplicate_peer', joinerId, { pairId });
       // A live pairing with this device already exists locally: release the new relay-side pair.
       if (!ok) this.enqueueDecision(pairId, joinerId, 'reject');
     });
@@ -382,58 +474,57 @@ export class Bridge {
     const s = signed.statement;
     const peer = this.store.peerByPair(s.pairId);
     if (s.to !== this.me.deviceId || !peer || peer.device_id !== s.from) {
-      this.store.audit('decision_unexpected', s.from, { pairId: s.pairId, decision: s.decision });
+      this.audit('decision_unexpected', s.from, { pairId: s.pairId, decision: s.decision });
       return;
     }
-    const bundle = (JSON.parse(peer.signed_bundle) as SignedBundle).bundle;
-    if (!verifyObject(s, signed.sig, bundle.signPub)) {
-      this.store.audit('security.decision_forged', s.from, { pairId: s.pairId, decision: s.decision });
+    if (!verifyObject(s, signed.sig, this.signPubOf(peer))) {
+      this.audit('security.decision_forged', s.from, { pairId: s.pairId, decision: s.decision });
       return;
     }
     this.store.tx(() => {
       if (s.decision === 'approve' && peer.state === 'pending') {
         const active = peer.local_ok === 1;
         this.store.updatePeer(peer.device_id, active ? { remote_ok: 1, state: 'active' } : { remote_ok: 1 });
-        this.store.audit(active ? 'pair_active' : 'pair_remote_approved', peer.device_id, { pairId: s.pairId });
+        this.audit(active ? 'pair_active' : 'pair_remote_approved', peer.device_id, { pairId: s.pairId });
       } else if (s.decision === 'reject' && peer.state === 'pending') {
         this.closePeer(peer, 'rejected');
-        this.store.audit('pair_rejected_by_peer', peer.device_id, { pairId: s.pairId });
+        this.audit('pair_rejected_by_peer', peer.device_id, { pairId: s.pairId });
       } else if (s.decision === 'revoke' && (peer.state === 'pending' || peer.state === 'active')) {
         this.closePeer(peer, 'revoked');
-        this.store.audit('pair_revoked_by_peer', peer.device_id, { pairId: s.pairId });
+        this.audit('pair_revoked_by_peer', peer.device_id, { pairId: s.pairId });
       }
     });
   }
 
-  private onEnvelope(env: Envelope) {
+  private onEnvelope(env: Envelope): ItemResult {
     const peer = this.store.getPeer(env.from);
     const meta = { id: env.id, seq: env.seq, pairId: env.pairId };
     if (env.to !== this.me.deviceId || !peer || peer.state !== 'active' || env.pairId !== peer.pair_id) {
-      this.store.audit('envelope_dropped_unauthorized', env.from, meta);
-      return;
+      this.audit('envelope_dropped_unauthorized', env.from, meta);
+      return { ok: false, permanent: true, code: 'not_paired' };
     }
     if (env.expiresAt + LIMITS.clockSkewMs < Date.now()) {
-      this.store.audit('envelope_dropped_expired', env.from, meta);
-      return;
+      this.audit('envelope_dropped_expired', env.from, meta);
+      return { ok: false, permanent: true, code: 'expired' };
     }
     if (env.seq <= peer.recv_seq) {
-      this.store.audit('envelope_dropped_duplicate', env.from, meta);
-      return;
+      this.audit('envelope_dropped_duplicate', env.from, meta);
+      return { ok: true };
     }
     let payload: Payload;
     try {
       payload = Payload.parse(openEnvelope(env, this.keysFor(peer).rx));
     } catch {
       // Authentication failure (tampered/forged/wrong key) or invalid plaintext: fail closed.
-      this.store.audit('security.envelope_rejected', env.from, meta);
-      return;
+      this.audit('security.envelope_rejected', env.from, meta);
+      return { ok: false, permanent: true, code: 'rejected' };
     }
     this.store.tx(() => {
       this.store.updatePeer(peer.device_id, { recv_seq: env.seq });
       if (payload.type === 'receipt') {
         this.store.advanceMessage(payload.of, peer.device_id, 'delivered');
       } else if (this.store.getMessage(env.id)) {
-        this.store.audit('envelope_dropped_duplicate', env.from, meta);
+        this.audit('envelope_dropped_duplicate', env.from, meta);
       } else {
         this.store.addMessage({
           id: env.id,
@@ -445,9 +536,10 @@ export class Bridge {
           state: 'received',
         });
         this.enqueueEnvelope(peer.device_id, { type: 'receipt', of: env.id });
-        this.store.audit('message_received', peer.device_id, { id: env.id });
+        this.audit('message_received', peer.device_id, { id: env.id });
       }
     });
+    return { ok: true };
   }
 
   // ---------------------------------------------------------------- outbox
@@ -501,6 +593,10 @@ export class Bridge {
     this.store.dropQueuedEnvelopes(peer.device_id);
     this.store.failUnconfirmed(peer.device_id, `${state}: delivery not confirmed`);
     this.keys.delete(peer.pair_id);
+    // Let the queued decision go out first, then cut the connection (P2P firewall now refuses them).
+    setTimeout(() => {
+      if (!this.stopped && !this.store.listOutbox().some((r) => r.peer_id === peer.device_id)) this.transport.disconnect(peer.device_id);
+    }, 5_000).unref();
   }
 
   private kick() {
@@ -527,157 +623,45 @@ export class Bridge {
   }
 
   // Per peer, rows go strictly in order: a row waiting on backoff blocks later rows to that peer.
+  // Peers are flushed concurrently so one unreachable P2P peer cannot stall the others.
   private async flushOnce() {
-    const blocked = new Set<string>();
-    for (const row of this.store.listOutbox()) {
-      if (this.stopped) return;
-      if (blocked.has(row.peer_id)) continue;
-      if (row.next_at > Date.now()) {
-        blocked.add(row.peer_id);
-        continue;
-      }
+    const byPeer = new Map<string, ReturnType<Store['listOutbox']>>();
+    for (const row of this.store.listOutbox()) byPeer.set(row.peer_id, [...(byPeer.get(row.peer_id) ?? []), row]);
+    await Promise.all([...byPeer].map(([peerId, rows]) => this.flushPeer(peerId, rows)));
+  }
+
+  private async flushPeer(peerId: string, rows: ReturnType<Store['listOutbox']>) {
+    for (const row of rows) {
+      if (this.stopped || row.next_at > Date.now()) return;
+      const peer = this.store.getPeer(peerId) ?? this.decisionOnlyPeer(peerId, row);
+      const envelopeExpiry = row.kind === 'envelope' ? (JSON.parse(row.body) as Envelope).expiresAt : Infinity;
       try {
-        if (row.kind === 'envelope') await this.api('/v1/envelopes', { envelope: JSON.parse(row.body) as unknown });
-        else await this.api('/v1/pairs/decision', JSON.parse(row.body) as unknown);
+        if (envelopeExpiry <= Date.now()) throw new TransportError(410, 'expired', 'message expired before it could be delivered', true);
+        if (!peer) throw new TransportError(404, 'unknown_peer', 'no such peer', true);
+        await this.transport.deliver(peer, row);
+        if (this.stopped) return;
         this.store.deleteOutbox(row.rowid);
         if (row.message_id) this.store.advanceMessage(row.message_id, row.peer_id, 'relayed');
       } catch (e) {
-        const err = e instanceof BridgeError ? e : new RelayError(0, 'error', String(e));
-        if (PERMANENT.has(err.status)) {
+        if (this.stopped) return;
+        const err = e instanceof TransportError ? e : new TransportError(0, 'error', String(e), false);
+        if (err.permanent) {
           this.store.deleteOutbox(row.rowid);
           if (row.message_id) this.store.failMessage(row.message_id, `${err.code}: ${err.message}`);
-          this.store.audit('outbox_rejected', row.peer_id, { kind: row.kind, status: err.status, code: err.code });
+          this.audit('outbox_rejected', row.peer_id, { kind: row.kind, status: err.status, code: err.code });
         } else {
           const attempts = row.attempts + 1;
           const backoff = Math.min(30_000, 500 * 2 ** Math.min(attempts, 6)) * (0.5 + Math.random());
           this.store.retryOutbox(row.rowid, attempts, Date.now() + backoff);
-          blocked.add(row.peer_id);
-          if (err.status === 0) return; // relay unreachable: the reconnect loop will kick us
+          return; // keep per-peer order
         }
       }
     }
   }
 
-  // ------------------------------------------------------------- relay I/O
-
-  private async api<T = unknown>(path: string, body: unknown, auth = true): Promise<T> {
-    for (let attempt = 0; ; attempt++) {
-      const headers: Record<string, string> = { 'content-type': 'application/json' };
-      if (auth) headers.authorization = `Bearer ${await this.getToken()}`;
-      let res: Response;
-      try {
-        res = await fetch(this.config.relayUrl.replace(/\/$/, '') + path, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(10_000),
-        });
-      } catch (e) {
-        throw new RelayError(0, 'relay_unreachable', `relay unreachable (${this.config.relayUrl}): ${(e as Error).message}`);
-      }
-      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-      if (res.status === 401 && auth && attempt === 0) {
-        this.token = undefined;
-        continue;
-      }
-      if (!res.ok) throw new RelayError(res.status, data.error ?? `http_${res.status}`, data.message ?? `relay returned ${res.status}`);
-      return data as T;
-    }
-  }
-
-  private getToken(): Promise<string> {
-    if (this.token) return Promise.resolve(this.token);
-    this.tokenPromise ??= (async () => {
-      try {
-        const deviceId = this.me.deviceId;
-        await this.api('/v1/devices', this.identity.signed, false);
-        const { challenge } = await this.api<{ challenge: string }>('/v1/auth/challenge', { deviceId }, false);
-        const sig = signObject({ t: 'agentmesh-auth-v1', challenge, deviceId }, this.identity.signSk);
-        const { token } = await this.api<{ token: string }>('/v1/auth/token', { deviceId, challenge, sig }, false);
-        this.token = token;
-        return token;
-      } finally {
-        this.tokenPromise = undefined;
-      }
-    })();
-    return this.tokenPromise;
-  }
-
-  private async connectLoop() {
-    let delay = RECONNECT_MIN_MS;
-    while (!this.stopped) {
-      let wasReady = false;
-      try {
-        wasReady = await this.runSocket(await this.getToken());
-      } catch (e) {
-        this.log(`relay connect failed: ${(e as Error).message}`);
-      }
-      if (this.stopped) break;
-      if (wasReady) delay = RECONNECT_MIN_MS;
-      await new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, delay * (0.5 + Math.random()));
-        this.wake = () => {
-          clearTimeout(t);
-          resolve();
-        };
-      });
-      delay = Math.min(delay * 2, this.opts.reconnectMaxMs ?? 5_000);
-    }
-  }
-
-  /** Resolves when the socket closes; true if it reached the authenticated `ready` state. */
-  private runSocket(token: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      const ws = new WebSocket(this.config.relayUrl.replace(/^http/, 'ws').replace(/\/$/, '') + '/v1/ws');
-      this.ws = ws;
-      let ready = false;
-      let watchdog: NodeJS.Timeout | undefined;
-      // Relay pings every 15s; silence means a dead path (sleep, NAT timeout).
-      const kick = () => {
-        clearTimeout(watchdog);
-        watchdog = setTimeout(() => ws.close(), 45_000);
-      };
-      ws.onopen = () => {
-        ws.send(JSON.stringify({ t: 'auth', token })); // token in first frame, never in the URL
-        kick();
-      };
-      ws.onmessage = (ev) => {
-        kick();
-        let raw: unknown;
-        try {
-          raw = JSON.parse(String(ev.data));
-        } catch {
-          raw = undefined;
-        }
-        const frame = ServerFrame.safeParse(raw);
-        if (!frame.success) {
-          // Ack malformed items so they cannot wedge the mailbox; nothing else is trusted.
-          const id = (raw as { item?: { id?: unknown } } | undefined)?.item?.id;
-          this.store.audit('relay_item_invalid', null, null);
-          if (typeof id === 'string' && z.uuid().safeParse(id).success) ws.send(JSON.stringify({ t: 'ack', id }));
-          return;
-        }
-        const f = frame.data;
-        if (f.t === 'ready') {
-          ready = true;
-          this.connected = true;
-          this.store.audit('relay_connected');
-          this.store.resetOutboxBackoff();
-          void this.flush();
-        } else if (f.t === 'item' && this.handleItem(f.item)) {
-          ws.send(JSON.stringify({ t: 'ack', id: f.item.id }));
-        }
-      };
-      ws.onclose = (ev) => {
-        clearTimeout(watchdog);
-        if (ready && !this.stopped) this.store.audit('relay_disconnected', null, { code: ev.code });
-        this.connected = false;
-        if (ev.code === 4401) this.token = undefined;
-        resolve(ready);
-      };
-      ws.onerror = () => {
-        /* close event follows */
-      };
-    });
+  /** A reject decision can target a device we never pinned (forged join); give the transport enough to reach it. */
+  private decisionOnlyPeer(peerId: string, row: { kind: string }): PeerRow | undefined {
+    if (row.kind !== 'decision' || this.transport.kind !== 'relay') return undefined;
+    return { device_id: peerId, name: peerId } as PeerRow;
   }
 }

@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { DisplayName, SignedBundle } from '@agentmesh/protocol';
 import { generateIdentity, type Identity, verifyBundle } from '@agentmesh/crypto';
 
-export const Config = z.strictObject({ relayUrl: z.url({ protocol: /^https?$/ }), name: DisplayName });
+// No relayUrl = peer-to-peer mode (default). With relayUrl, all traffic goes through that relay.
+export const Config = z.strictObject({ name: DisplayName, relayUrl: z.url({ protocol: /^https?$/ }).optional() });
 export type Config = z.infer<typeof Config>;
 
 const IdentityFile = z.strictObject({

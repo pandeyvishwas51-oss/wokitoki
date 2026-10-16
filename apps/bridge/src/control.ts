@@ -126,7 +126,15 @@ export async function runDaemon(home: string, opts: BridgeOptions = {}): Promise
     rmSync(socket, { force: true });
   }
   process.umask(0o077); // DB, WAL and socket files: owner-only
-  const bridge = new Bridge(home, opts);
+  // AGENTMESH_DHT_BOOTSTRAP=host:port,host:port points P2P mode at a private DHT (tests, air-gapped LANs).
+  const boot = process.env.AGENTMESH_DHT_BOOTSTRAP;
+  const dhtBootstrap = boot
+    ? boot.split(',').map((hp) => {
+        const [host, port] = hp.trim().split(':');
+        return { host: host!, port: Number(port) };
+      })
+    : undefined;
+  const bridge = new Bridge(home, { dhtBootstrap, ...opts });
   let closing: Promise<void> | undefined;
   const shutdown = () =>
     (closing ??= (async () => {
