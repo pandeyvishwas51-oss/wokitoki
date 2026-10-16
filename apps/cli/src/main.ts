@@ -200,7 +200,7 @@ async function startDaemonInBackground(waitConnectedMs = 3_000): Promise<Status>
       const log = openSync(homePaths(home).log, 'a', 0o600);
       spawn(process.execPath, [SELF, '--home', home, 'daemon', 'run'], { detached: true, stdio: ['ignore', log, log] }).unref();
     }
-    for (let i = 0; i < 100 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 200 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
     if (!(await up())) throw new Error(`agentmeshd failed to start; see ${homePaths(home).log}`);
   }
   // Give the relay connection a moment so the first status is meaningful; offline is still a valid state.
@@ -209,8 +209,19 @@ async function startDaemonInBackground(waitConnectedMs = 3_000): Promise<Status>
 }
 
 async function stopDaemon(): Promise<void> {
+  const { pid } = await daemon<{ pid: number }>('GET', '/status');
   await daemon('POST', '/shutdown');
-  for (let i = 0; i < 100 && existsSync(ctx().socket); i++) await new Promise((r) => setTimeout(r, 100));
+  // Wait for the process itself to exit, not just its socket: a service manager still sees it
+  // running until then and would ignore an immediate restart request.
+  const alive = () => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 150 && alive(); i++) await new Promise((r) => setTimeout(r, 100));
 }
 
 d.command('start')

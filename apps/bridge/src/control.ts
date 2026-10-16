@@ -35,7 +35,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 export function startControlServer(bridge: Bridge, socketPath: string, onShutdown: () => void): Promise<Server> {
   const routes: Record<string, (body: unknown, q: URLSearchParams) => unknown> = {
-    'GET /status': () => bridge.status(),
+    'GET /status': () => ({ ...bridge.status(), pid: process.pid }),
     'GET /identity': () => bridge.identityView(),
     'POST /invites': (b) => bridge.createInvite(parse(z.strictObject({ ttlMs: z.number().int().optional() }), b).ttlMs),
     'POST /invites/join': (b) => bridge.joinInvite(parse(z.strictObject({ token: z.string().max(512) }), b).token),
