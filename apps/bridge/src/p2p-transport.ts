@@ -118,24 +118,38 @@ export class P2PTransport implements Transport {
   async redeem(invite: Invite, req: JoinRequest): Promise<unknown> {
     if (invite.version !== 2) throw new BridgeError(400, 'invalid_invite', 'this is a relay invite (amp1); ask for a P2P invite (amp2)');
     const signPub = invite.inviterSignPub;
+    const deviceId = deviceIdFor(fromB64(signPub));
     await this.waitOnline();
-    let conn: Conn;
-    try {
-      conn = await this.dial(deviceIdFor(fromB64(signPub)), signPub);
-    } catch (e) {
-      throw new BridgeError(
-        504,
-        'inviter_unreachable',
-        `could not reach the inviter (${(e as Error).message}). Either their agentmeshd is not running, or this invite was already used, expired or locked: ask for a new one`,
-      );
+    // Joins are idempotent on the inviter side, so transient failures (lost connection, timeout) are retried.
+    for (let attempt = 1; ; attempt++) {
+      let conn: Conn;
+      try {
+        conn = await this.dial(deviceId, signPub);
+      } catch (e) {
+        throw new BridgeError(
+          504,
+          'inviter_unreachable',
+          `could not reach the inviter (${(e as Error).message}). Either their agentmeshd is not running, or this invite was already used, expired or locked: ask for a new one`,
+        );
+      }
+      let reply: P2PFrame;
+      try {
+        reply = await this.request(conn, { t: 'join', pairId: req.pairId, joiner: req.joiner, mac: req.mac }, `join:${req.pairId}`);
+      } catch (e) {
+        this.disconnect(deviceId);
+        if (attempt < 3 && e instanceof TransportError && !e.permanent) {
+          this.host.log(`join attempt ${attempt} failed (${e.message}); retrying`);
+          continue;
+        }
+        throw e;
+      }
+      if (reply.t === 'join_err') {
+        this.disconnect(deviceId); // the inviter closes it too; never reuse a refused connection
+        throw new BridgeError(reply.status, reply.code, reply.message);
+      }
+      if (reply.t !== 'join_ok') throw new BridgeError(502, 'protocol_error', 'unexpected reply to join');
+      return reply.inviter;
     }
-    const reply = await this.request(conn, { t: 'join', pairId: req.pairId, joiner: req.joiner, mac: req.mac }, `join:${req.pairId}`);
-    if (reply.t === 'join_err') {
-      this.disconnect(conn.deviceId); // the inviter closes it too; never reuse a refused connection
-      throw new BridgeError(reply.status, reply.code, reply.message);
-    }
-    if (reply.t !== 'join_ok') throw new BridgeError(502, 'protocol_error', 'unexpected reply to join');
-    return reply.inviter;
   }
 
   async deliver(peer: PeerRow, row: OutboxRow): Promise<void> {
@@ -205,13 +219,17 @@ export class P2PTransport implements Transport {
         if (line) this.onLine(conn, line);
       }
     });
-    stream.on('error', () => {});
+    let lastError = '';
+    stream.on('error', (e: Error) => {
+      lastError = e.message;
+    });
     stream.on('end', () => stream.destroy()); // peer half-closed: finish closing both ways
     stream.on('close', () => {
       if (this.conns.get(conn.deviceId) === conn) this.conns.delete(conn.deviceId);
+      if (conn.pending.size) this.host.log(`connection to ${conn.deviceId} closed with ${conn.pending.size} pending request(s)${lastError ? `: ${lastError}` : ''}`);
       for (const p of conn.pending.values()) {
         clearTimeout(p.timer);
-        p.reject(new TransportError(0, 'connection_lost', 'connection to peer lost', false));
+        p.reject(new TransportError(0, 'connection_lost', `connection to peer lost${lastError ? ` (${lastError})` : ''}`, false));
       }
       conn.pending.clear();
     });

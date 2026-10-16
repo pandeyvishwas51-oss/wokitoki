@@ -240,3 +240,19 @@ test('p2p join to an unreachable inviter fails clearly', async () => {
   const token = 'amp2.' + toB64(Buffer.concat([sodium.randombytes_buf(16), sodium.randombytes_buf(32), Buffer.from(fromB64(ghost.signed.bundle.signPub))]));
   await expectError(bob.bridge.joinInvite(token), 504, 'inviter_unreachable');
 });
+
+test('p2p join is idempotent for the same authenticated joiner (safe retry after a lost reply)', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  const carol = generateIdentity('Carol');
+  const inv = await alice.bridge.createInvite();
+  const p = parseInvite(inv.token);
+  const { joinMac, inviteKeys } = await import('@agentmesh/crypto');
+  const req = { pairId: p.pairId, joiner: bob.identity.signed, mac: joinMac(inviteKeys(p.secret).macKey, p.pairId, bob.identity.signed) };
+  const first = alice.bridge.handleJoin(bob.identity.signed.bundle.signPub, req);
+  const again = alice.bridge.handleJoin(bob.identity.signed.bundle.signPub, req);
+  assert.deepEqual(again, first, 'same joiner, same key: same answer');
+  assert.equal(alice.bridge.listPeers().length, 1);
+  // A different key replaying the same request is still refused.
+  assert.throws(() => alice.bridge.handleJoin(carol.signed.bundle.signPub, req), /identity_mismatch|does not match/);
+});

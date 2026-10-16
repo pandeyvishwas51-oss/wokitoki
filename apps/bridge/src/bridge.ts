@@ -348,6 +348,11 @@ export class Bridge implements TransportHost {
     }
     const inv = this.store.getInvite(pairId);
     if (!inv) throw new BridgeError(404, 'invite_not_found', 'invalid invite');
+    // Retry after a lost reply: the Noise-authenticated key is already the pinned joiner of this invite.
+    const pinned = this.store.peerByPair(pairId);
+    if (inv.state === 'used' && pinned?.device_id === joinerId && (pinned.state === 'pending' || pinned.state === 'active')) {
+      return this.identity.signed;
+    }
     if (inv.state === 'failed') throw new BridgeError(423, 'invite_locked', 'invite locked after repeated failed attempts');
     if (inv.state !== 'open' || !inv.secret) throw new BridgeError(409, 'invite_used', 'invite already redeemed');
     if (inv.expires_at <= Date.now()) throw new BridgeError(410, 'invite_expired', 'invite expired');

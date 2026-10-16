@@ -4,7 +4,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import createTestnet from 'hyperdht/testnet.js';
@@ -30,9 +30,16 @@ function cli(home: string, ...args: string[]): Promise<{ code: number; stdout: s
     });
   });
 }
+/** Daemon logs of both agents, attached to failures so CI flakes are diagnosable. */
+const daemonLogs = () =>
+  [A, B]
+    .map((h) => join(h, 'agentmeshd.log'))
+    .filter((f) => existsSync(f))
+    .map((f) => `--- ${f}\n${readFileSync(f, 'utf8').split('\n').slice(-25).join('\n')}`)
+    .join('\n');
 async function json<T>(home: string, ...args: string[]): Promise<T> {
   const r = await cli(home, '--json', ...args);
-  assert.equal(r.code, 0, `agentmesh ${args.join(' ')} failed: ${r.stderr}`);
+  assert.equal(r.code, 0, `agentmesh ${args.join(' ')} failed: ${r.stderr}\n${daemonLogs()}`);
   return JSON.parse(r.stdout) as T;
 }
 async function waitFor<T>(what: string, fn: () => Promise<T | undefined | null | false>, ms = 20_000): Promise<T> {
@@ -63,7 +70,7 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
     const inv = await json<{ token: string; pairId: string }>(A, 'pair', 'create');
     pairId = inv.pairId;
     const r = await cli(B, 'setup', '--name', 'Bob', '--join', inv.token, '--no-autostart', '--no-mcp');
-    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.code, 0, `${r.stderr}\n${daemonLogs()}`);
     const code = /verify code: (\d{3} \d{3})/.exec(r.stdout)?.[1];
     assert.ok(code, r.stdout);
     const req = (await json<PeerView[]>(A, 'pair', 'requests')).find((p) => p.pairId === pairId);
