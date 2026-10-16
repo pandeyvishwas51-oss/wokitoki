@@ -92,7 +92,7 @@ interface Conn {
 
 export async function buildRelay(opts: RelayOptions): Promise<FastifyInstance> {
   const now = opts.now ?? Date.now;
-  const db = new DatabaseSync(opts.dbPath);
+  const db = new DatabaseSync(opts.dbPath, { timeout: 5_000 });
   db.exec(SCHEMA);
 
   // ponytail: in-memory challenges and rate-limit windows; lost on restart (clients just re-auth). Move to Redis for multi-instance relays.

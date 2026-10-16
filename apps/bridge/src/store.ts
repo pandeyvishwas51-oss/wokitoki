@@ -85,7 +85,7 @@ export class Store {
   readonly db: DatabaseSync;
 
   constructor(path: string) {
-    this.db = new DatabaseSync(path);
+    this.db = new DatabaseSync(path, { timeout: 5_000 }); // wait on locks instead of failing (concurrent starts)
     chmodSync(path, 0o600);
     this.db.exec(SCHEMA);
   }
