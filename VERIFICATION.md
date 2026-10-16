@@ -1,0 +1,76 @@
+# Verification — Milestone 1
+
+Date: 2026-10-16 · Machine: macOS (Darwin 25.5, arm64) · Node 25.9.0 and 24.22.0 · pnpm 9.7.0
+
+Per-capability status is in [docs/implementation-matrix.json](docs/implementation-matrix.json).
+
+## Commands run and results
+
+| Command | Result |
+|---|---|
+| `pnpm install` | ok |
+| `pnpm typecheck` (`tsc` 7.0.2, `strict`, `noUncheckedIndexedAccess`) | 0 errors |
+| `pnpm test` on Node 25.9.0 | **41 / 41 pass** (~23 s) |
+| `pnpm test`, repeated 3 more times to check for flakiness (40-test version, before the daemon-race test was added) | 40/40 each run |
+| `npx node@24 --test …` (Node 24.22.0 LTS), after final fixes | **41 / 41 pass** |
+| `pnpm audit --prod` | No known vulnerabilities found |
+| `pnpm licenses list --prod` | MIT 53, ISC 8, BSD-3-Clause 3: all Apache-2.0 compatible |
+| Manual CLI smoke run: 2 homes, relay, `daemon start`, pair, message | worked; output in the M1 report |
+
+## What the tests prove (Milestone 1 flow)
+
+`tests/m1.e2e.test.ts` runs a real relay process and two `agentmeshd` processes with separate homes and identities. It drives them only through the `agentmesh` CLI, with no mocks.
+
+1. `init` creates two distinct identities. The home is 0700 and the key file 0600. A second `init` refuses to overwrite. `status` exits 3 while the daemon is down.
+2. `pair create` → `pair join`. Each side shows the other's real fingerprint, and both show the same 6-digit verify code. Reusing the invite fails with "already redeemed".
+3. Sending fails while the pairing is pending, including after one side has approved. It becomes active only after both approve.
+4. An encrypted message is received, an end-to-end receipt marks it `delivered`, and a reply with `--reply-to` comes back.
+5. **Offline queue.** Bob's daemon is killed with SIGKILL. The relay holds exactly one envelope, and a grep of the relay DB and WAL bytes finds no plaintext. Bob restarts with the same device id and gets the message exactly once. Alice sees `delivered`. The relay mailbox drains.
+6. **Reconnect.** The relay is killed. Alice's message stays `queued` in the durable outbox. The relay restarts on the same DB, both bridges reconnect, the message is delivered, and there are no duplicates.
+7. **Revoke.** Both sides end up `revoked` and the relay pair is `revoked`. Sends fail on both sides, and re-approving fails. The audit log has all lifecycle events and no message text.
+8. Simultaneous `daemon run` on one home leaves exactly one daemon. A third start reports "already running". `daemon stop` is clean.
+
+`tests/security.test.ts` (12 tests) plays a malicious peer or relay. It covers:
+- wrong secret → 403, then lockout → 423
+- expiry → 410
+- concurrent redemption: exactly one winner
+- malformed tokens
+- redeem rate limit → 429
+- inviter key substitution detected
+- forged joiner without the MAC key refused, with the relay pair rejected
+- the 401/403/400/413 relay ACL matrix
+- forged decision signature
+- WebSocket first-frame auth
+- tampered, AD-rebound, stale-epoch and replayed envelopes dropped without moving the replay window
+- revocation enforced at the relay against a peer that ignores it, with queued ciphertext purged
+- re-pairing after revoke uses a new epoch, and old-epoch envelopes are refused
+- a world-readable key file is refused
+
+`packages/*/test` (18 tests) covers:
+- libsodium against RFC 8032 (Ed25519) and RFC 7748 (X25519) vectors
+- bundle tamper resistance
+- invite token parsing
+- MAC binding
+- SAS agreement
+- directional and epoch keys
+- AEAD tamper rejection for every header field
+- reflection
+- strict schemas (version, unknown fields, sizes, bidi names)
+
+## Measured (actual, not projected)
+
+- Round trip from send to encrypted receipt, localhost, relay plus 2 bridges in one process, n=200 sequential: **p50 2.97 ms, p95 6.05 ms, max 9.39 ms**.
+- RSS for that process (relay plus 2 bridges): **174 MiB**. A standalone daemon's RSS was not measured separately.
+- Reconnect after a relay restart: about 3–6 s in the e2e test. This is bounded by the 5 s maximum reconnect backoff.
+
+## Not verified / known gaps
+
+- **Docker Compose demo:** blocked. Docker is not installed on this machine, and Compose is outside M1.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`): written but never run. There is no git remote.
+- **Linux:** not run. Only macOS was tested. **Windows:** unsupported (Unix-socket control API).
+- **Node 22.18** (the engines floor): not run. Only 24.22.0 and 25.9.0 were tested.
+- **Two physical machines / separate OS users:** not run. M1 used two homes on one machine, which gives separate key stores and processes but one OS user.
+- **TLS:** relay and bridge speak plain HTTP/WS in these tests. Production needs a TLS-terminating proxy, and the bridge does not enforce `https://`.
+- Mailbox backpressure (1000-item cap) and multi-day offline expiry are implemented but not load- or time-tested.
+- Forward secrecy, key rotation, OS keychain storage and external crypto review are absent. See docs/THREAT_MODEL.md.
+- The daemon-race test passes, but a mutation check showed it does not reproduce the millisecond window that the start-order fix addresses. That fix is verified by reasoning only.

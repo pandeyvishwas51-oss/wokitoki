@@ -1,0 +1,27 @@
+{
+  "name": "agentmesh-monorepo",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@9.7.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --test --test-concurrency=1 \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"tests/*.test.ts\"",
+    "check": "pnpm typecheck && pnpm test",
+    "agentmesh": "node apps/cli/src/main.ts",
+    "relay": "node apps/relay/src/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.0",
+    "typescript": "7.0.2",
+    "@agentmesh/bridge": "workspace:*",
+    "@agentmesh/crypto": "workspace:*",
+    "@agentmesh/protocol": "workspace:*",
+    "@agentmesh/relay": "workspace:*",
+    "@agentmesh/mcp-server": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.31.0"
+  }
+}

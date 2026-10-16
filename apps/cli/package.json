@@ -1,0 +1,16 @@
+{
+  "name": "@agentmesh/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "agentmesh": "./bin/agentmesh.js"
+  },
+  "dependencies": {
+    "@agentmesh/bridge": "workspace:*",
+    "@agentmesh/crypto": "workspace:*",
+    "commander": "15.0.0",
+    "@agentmesh/mcp-server": "workspace:*"
+  }
+}

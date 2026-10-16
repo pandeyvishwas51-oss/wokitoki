@@ -1,0 +1,17 @@
+{
+  "name": "@agentmesh/bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/bridge.ts",
+    "./home": "./src/home.ts",
+    "./control": "./src/control.ts"
+  },
+  "dependencies": {
+    "@agentmesh/crypto": "workspace:*",
+    "@agentmesh/protocol": "workspace:*",
+    "zod": "4.6.5"
+  }
+}

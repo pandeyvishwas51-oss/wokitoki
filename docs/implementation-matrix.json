@@ -1,0 +1,263 @@
+{
+  "milestone": "M1+M2",
+  "updated": "2026-10-16",
+  "statuses": [
+    "implemented",
+    "tested",
+    "blocked",
+    "planned"
+  ],
+  "capabilities": {
+    "identity.ed25519_x25519_local_generation": {
+      "status": "tested",
+      "tests": [
+        "packages/crypto/test/crypto.test.ts",
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "identity.file_0600_fail_closed": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts",
+        "tests/security.test.ts"
+      ]
+    },
+    "identity.os_keychain": {
+      "status": "planned"
+    },
+    "identity.rotation_and_recovery": {
+      "status": "planned"
+    },
+    "crypto.libsodium_test_vectors": {
+      "status": "tested",
+      "tests": [
+        "packages/crypto/test/crypto.test.ts"
+      ]
+    },
+    "pair.invite_create_join": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "pair.single_use_atomic": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts",
+        "tests/security.test.ts"
+      ]
+    },
+    "pair.expiry": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "pair.lockout_and_rate_limit": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "pair.fingerprint_commitment_vs_relay_substitution": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "pair.join_mac_vs_forged_joiner": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "pair.sas_verify_code": {
+      "status": "tested",
+      "tests": [
+        "packages/crypto/test/crypto.test.ts",
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "pair.dual_signed_approval": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts",
+        "tests/security.test.ts"
+      ]
+    },
+    "pair.reject": {
+      "status": "implemented"
+    },
+    "pair.qr_deeplink": {
+      "status": "planned"
+    },
+    "msg.e2e_encrypted_send_receive": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "msg.reply_and_receipts": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "msg.aead_header_binding": {
+      "status": "tested",
+      "tests": [
+        "packages/crypto/test/crypto.test.ts",
+        "tests/security.test.ts"
+      ]
+    },
+    "msg.replay_dedup": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts",
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "msg.forward_secrecy": {
+      "status": "planned",
+      "note": "static-key sessions in M1"
+    },
+    "delivery.offline_recipient_queue": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "delivery.relay_outage_outbox_reconnect": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "delivery.process_crash_restart": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "delivery.backpressure_mailbox_cap": {
+      "status": "implemented",
+      "note": "429 at 1000 queued items; not load-tested"
+    },
+    "delivery.expiry": {
+      "status": "implemented",
+      "note": "relay purge + receiver check; long-offline expiry not tested"
+    },
+    "revoke.local_and_relay": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts",
+        "tests/security.test.ts"
+      ]
+    },
+    "revoke.purge_queued_ciphertext": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "revoke.repair_new_epoch": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "relay.acl_auth_limits": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "relay.ws_first_frame_auth": {
+      "status": "tested",
+      "tests": [
+        "tests/security.test.ts"
+      ]
+    },
+    "relay.postgres_profile": {
+      "status": "planned"
+    },
+    "relay.tls": {
+      "status": "implemented",
+      "note": "TLS terminated by Cloudflare tunnel or a reverse proxy; relay itself speaks HTTP"
+    },
+    "cli.m1_commands_json_exit_codes": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "cli.untrusted_text_escaping": {
+      "status": "implemented"
+    },
+    "daemon.single_instance": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "audit.metadata_only_log": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "ci.github_actions": {
+      "status": "implemented",
+      "note": "workflow written, never executed (no remote)"
+    },
+    "mcp_server": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ],
+      "note": "5 tools via @modelcontextprotocol/sdk stdio; pairing intentionally not exposed"
+    },
+    "tasks": {
+      "status": "planned"
+    },
+    "files": {
+      "status": "planned"
+    },
+    "rooms": {
+      "status": "planned"
+    },
+    "console_tui": {
+      "status": "planned"
+    },
+    "docker_compose": {
+      "status": "blocked",
+      "note": "docker not installed on build machine"
+    },
+    "mcp_autostart_daemon": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "cli.config_set_relay": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "cli.msg_watch": {
+      "status": "tested",
+      "tests": [
+        "tests/m1.e2e.test.ts"
+      ]
+    },
+    "hosting.cloudflare_quick_tunnel": {
+      "status": "tested",
+      "note": "manual scripted run over real HTTPS/WSS; see VERIFICATION.md"
+    },
+    "install.sh": {
+      "status": "tested",
+      "note": "fresh clone install; see VERIFICATION.md"
+    }
+  }
+}

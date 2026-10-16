@@ -1,0 +1,61 @@
+// Local AgentMesh home: config, private identity, bridge DB and control socket.
+// ponytail: private keys live in a 0600 file inside a 0700 dir (ssh-style). OS keychain storage is planned (docs/ROADMAP.md).
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { z } from 'zod';
+import { DisplayName, SignedBundle } from '@agentmesh/protocol';
+import { generateIdentity, type Identity, verifyBundle } from '@agentmesh/crypto';
+
+export const Config = z.strictObject({ relayUrl: z.url({ protocol: /^https?$/ }), name: DisplayName });
+export type Config = z.infer<typeof Config>;
+
+const IdentityFile = z.strictObject({
+  version: z.literal(1),
+  signSk: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
+  kxSk: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  signed: SignedBundle,
+});
+
+export function resolveHome(explicit?: string): string {
+  return resolve(explicit ?? process.env.AGENTMESH_HOME ?? join(homedir(), '.agentmesh'));
+}
+
+export function homePaths(home: string) {
+  return {
+    config: join(home, 'config.json'),
+    identity: join(home, 'identity.json'),
+    db: join(home, 'bridge.db'),
+    socket: join(home, 'agentmeshd.sock'),
+    log: join(home, 'agentmeshd.log'),
+  };
+}
+
+export function initHome(home: string, config: Config): Identity {
+  const p = homePaths(home);
+  if (existsSync(p.identity)) throw new Error(`already initialized: ${p.identity} exists (refusing to overwrite an identity)`);
+  const cfg = Config.parse(config);
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  chmodSync(home, 0o700);
+  const identity = generateIdentity(cfg.name);
+  writeFileSync(p.identity, JSON.stringify({ version: 1, ...identity }, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+  writeFileSync(p.config, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
+  return identity;
+}
+
+export function loadHome(home: string): { config: Config; identity: Identity } {
+  const p = homePaths(home);
+  if (!existsSync(p.identity)) throw new Error(`not initialized: run \`agentmesh init\` (home: ${home})`);
+  // Fail closed like ssh: refuse a private key readable by group/others.
+  if (process.platform !== 'win32' && (statSync(p.identity).mode & 0o077) !== 0) {
+    throw new Error(`refusing to use ${p.identity}: permissions too open (run: chmod 600 ${p.identity})`);
+  }
+  const identity = IdentityFile.parse(JSON.parse(readFileSync(p.identity, 'utf8')));
+  if (!verifyBundle(identity.signed)) throw new Error(`identity file ${p.identity} is corrupt (bundle signature invalid)`);
+  const config = Config.parse(JSON.parse(readFileSync(p.config, 'utf8')));
+  return { config, identity };
+}
+
+export function saveConfig(home: string, config: Config): void {
+  writeFileSync(homePaths(home).config, JSON.stringify(Config.parse(config), null, 2) + '\n', { mode: 0o600 });
+}
