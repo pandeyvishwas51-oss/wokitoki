@@ -1,4 +1,4 @@
-# Verification — Milestone 1
+# Verification — Milestones 1 and 2
 
 Date: 2026-10-16 · Machine: macOS (Darwin 25.5, arm64) · Node 25.9.0 and 24.22.0 · pnpm 9.7.0
 
@@ -10,12 +10,26 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 |---|---|
 | `pnpm install` | ok |
 | `pnpm typecheck` (`tsc` 7.0.2, `strict`, `noUncheckedIndexedAccess`) | 0 errors |
-| `pnpm test` on Node 25.9.0 | **41 / 41 pass** (~23 s) |
+| `pnpm test` on Node 25.9.0 | **43 / 43 pass** (~28 s) |
 | `pnpm test`, repeated 3 more times to check for flakiness (40-test version, before the daemon-race test was added) | 40/40 each run |
-| `npx node@24 --test …` (Node 24.22.0 LTS), after final fixes | **41 / 41 pass** |
+| `npx node@24 --test …` (Node 24.22.0 LTS), M1 code | 41 / 41 pass |
 | `pnpm audit --prod` | No known vulnerabilities found |
 | `pnpm licenses list --prod` | MIT 53, ISC 8, BSD-3-Clause 3: all Apache-2.0 compatible |
 | Manual CLI smoke run: 2 homes, relay, `daemon start`, pair, message | worked; output in the M1 report |
+
+## Milestone 2 and real-world setup checks (2026-10-16)
+
+| Check | Result |
+|---|---|
+| MCP e2e (`tests/m1.e2e.test.ts`): SDK `Client` over stdio → `agentmesh mcp` | 5 tools listed; no pairing, approve or revoke tool exposed; `list_peers` / `send_message` → peer received it; `read_inbox` returns the reply labelled untrusted, then reports nothing unread; unknown peer → `isError`; a stopped daemon is auto-started |
+| Real internet path: `scripts/host-relay.sh` (Cloudflare quick tunnel); host identity on `http://127.0.0.1`, friend identity on `https://…trycloudflare.com` | pair, matching verify codes, message, receipt (~300 ms including CLI polling), reply, revoke reaching the friend over WSS: all OK |
+| Same run, first attempt | The home router (192.168.1.1) cached an early NXDOMAIN for the new tunnel hostname for ~60–90 s. The script now waits for tunnel registration and checks reachability via 1.1.1.1. The bridge keeps retrying until DNS resolves. |
+| `./install.sh` in a fresh `git clone` | installs a wrapper, `--version`, `init` and `identity show` work |
+| `claude mcp add --scope user agentmesh -- ~/.local/bin/agentmesh mcp` → `claude mcp get agentmesh` | `Status: ✔ Connected` |
+| `claude -p … --model haiku` calling `agentmesh_get_status` | returned `name=Vishwas connected=true peers_active=0` (real Claude Code tool call) |
+| GitHub Actions CI run 38927556748 (ubuntu-latest + macos-latest, Node 24): typecheck, 43 tests, audit | **success on both** |
+
+Not verified: Codex actually calling the tools (`codex mcp add` syntax was checked against `codex mcp add --help` only); a second physical machine on another network (the tunnel test ran both identities on one Mac, but the friend side really went out through Cloudflare); `install.sh` without pnpm (the `npx pnpm@9.7.0` fallback path).
 
 ## What the tests prove (Milestone 1 flow)
 
@@ -66,11 +80,10 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 ## Not verified / known gaps
 
 - **Docker Compose demo:** blocked. Docker is not installed on this machine, and Compose is outside M1.
-- **GitHub Actions CI** (`.github/workflows/ci.yml`): written but never run. There is no git remote.
-- **Linux:** not run. Only macOS was tested. **Windows:** unsupported (Unix-socket control API).
+- **Linux:** covered only by CI (ubuntu-latest). **Windows:** unsupported (Unix-socket control API); use WSL.
 - **Node 22.18** (the engines floor): not run. Only 24.22.0 and 25.9.0 were tested.
 - **Two physical machines / separate OS users:** not run. M1 used two homes on one machine, which gives separate key stores and processes but one OS user.
-- **TLS:** relay and bridge speak plain HTTP/WS in these tests. Production needs a TLS-terminating proxy, and the bridge does not enforce `https://`.
+- **TLS:** the relay speaks plain HTTP. HTTPS comes from the Cloudflare tunnel or a reverse proxy, and the bridge does not refuse a remote `http://` relay (it only warns at `init`).
 - Mailbox backpressure (1000-item cap) and multi-day offline expiry are implemented but not load- or time-tested.
 - Forward secrecy, key rotation, OS keychain storage and external crypto review are absent. See docs/THREAT_MODEL.md.
 - The daemon-race test passes, but a mutation check showed it does not reproduce the millisecond window that the start-order fix addresses. That fix is verified by reasoning only.

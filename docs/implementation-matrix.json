@@ -208,7 +208,7 @@
     },
     "ci.github_actions": {
       "status": "implemented",
-      "note": "workflow written, never executed (no remote)"
+      "note": "runs on push: ubuntu-latest + macos-latest, Node 24"
     },
     "mcp_server": {
       "status": "tested",
