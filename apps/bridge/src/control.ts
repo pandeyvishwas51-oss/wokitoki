@@ -85,6 +85,7 @@ export function startControlServer(bridge: Bridge, socketPath: string, onShutdow
 }
 
 export class DaemonUnavailable extends Error {}
+export class DaemonAlreadyRunning extends Error {}
 
 export function callDaemon<T = unknown>(socketPath: string, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -122,7 +123,7 @@ export async function runDaemon(home: string, opts: BridgeOptions = {}): Promise
       () => true,
       () => false,
     );
-    if (alive) throw new Error(`agentmeshd is already running for ${home}`);
+    if (alive) throw new DaemonAlreadyRunning(`agentmeshd is already running for ${home}`);
     rmSync(socket, { force: true });
   }
   process.umask(0o077); // DB, WAL and socket files: owner-only

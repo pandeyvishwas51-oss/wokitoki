@@ -1,4 +1,4 @@
-# Architecture (Milestone 1)
+# Architecture
 
 ```
  machine A                                   self-hosted                         machine B
@@ -10,6 +10,29 @@
 │  bridge.db (SQLite)      │   outbound only│ pair ACL     │  outbound only │  bridge.db (SQLite)      │
 └──────────────────────────┘                └──────────────┘                └──────────────────────────┘
 ```
+
+The diagram above shows **relay mode**. The default is **peer-to-peer mode**, which has no relay at all:
+
+```
+ machine A                                                     machine B
+ agentmesh CLI ─unix socket─ agentmeshd ◀═ Noise stream ═▶ agentmeshd ─unix socket─ agentmesh CLI
+                              │  (UDP hole punching)          │
+                              └──── public HyperDHT: announce / look up identity public keys ────┘
+```
+
+Both transports implement one interface (`apps/bridge/src/transport.ts`). Pairing state, crypto, outbox, receipts and revocation live in the transport-agnostic core (`bridge.ts`).
+
+## Peer-to-peer transport (default)
+
+- **Addressing.** A device's Ed25519 identity public key is its network address. `server.listen(identityKeyPair)` announces it on the public HyperDHT (holepunchto/hyperdht, MIT). Peers connect with `dht.connect(peerSignPub)`.
+- **Channel.** HyperDHT runs a Noise handshake with both static keys, so each side knows exactly which key it is talking to. That key is mapped to the device id, and any item claiming a different sender is refused (`sender_mismatch`). AgentMesh AEAD envelopes ride inside the channel unchanged.
+- **Firewall.** The server's firewall rejects every remote key except pending/active peers. Unknown keys get through only while an invite is open, and only to attempt a join. After a refused join the connection is closed.
+- **Pairing.** The `amp2` invite carries `pairId`, the secret and the inviter's public key. The joiner dials that key and sends `join {pairId, joiner bundle, MAC}`. The inviter checks the MAC, expiry, single use and the 5-strike lockout locally, pins the joiner atomically, and answers with its signed bundle. The joiner accepts that bundle only if its key equals the one in the invite.
+- **Delivery.** The outbox dials the peer and sends `item`, then waits for `ack` or `nack` (permanent `nack`s fail the message with a reason). Peers flush concurrently; order is kept within each peer. When a bridge starts it dials every live peer; an inbound connection resets that peer's backoff and flushes its queue, so a peer coming online gets its backlog within seconds.
+- **No store-and-forward.** Both daemons must be online at the same time. Unsent envelopes wait in the sender's outbox and expire after 7 days with an explicit `expired` failure.
+- **Tests** use `hyperdht/testnet` (a local DHT) through `AGENTMESH_DHT_BOOTSTRAP`, so CI never touches the internet. A manual workflow (`p2p-live-check.yml`) runs a real cross-network check over the public DHT.
+
+## Relay transport (optional)
 
 Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.agentmesh/agentmeshd.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it.
 
@@ -23,7 +46,7 @@ Both bridges dial out. Neither machine opens a port. The CLI reaches its own bri
 | `apps/bridge` | Private keys, pinned peer keys, approval state, outbox, inbox, audit log | Execute incoming content, expose a TCP port |
 | `apps/cli` | UX, `--json`, exit codes, escaping untrusted text | Touch keys except at `init` |
 
-## Pairing flow
+## Pairing flow (relay mode)
 
 1. **A `pair create`**: bridge draws `pairId` (128 bit) and `secret` (256 bit). It derives `redeemToken` and `macKey` from `secret` (libsodium `crypto_kdf`). The relay gets only `sha256(redeemToken)` and the expiry. Token: `amp1.` + base64url(`pairId‖secret‖fingerprint(A)`).
 2. **B `pair join`**: B sends `redeemToken`, its signed bundle, and `HMAC(macKey, pairId‖bundle_B)`. The relay checks the hash in constant time. It consumes the invite atomically (`UPDATE … WHERE state='open'`), creates a `pending` pair, and queues a `pair_request` for A. It returns A's signed bundle. B checks that `fingerprint(bundle_A)` equals the fingerprint inside the token, so a relay that swaps A's key is caught.
@@ -56,4 +79,8 @@ Message states: outgoing `queued → relayed → delivered`, or `failed` with a 
 - Relay: `devices`, `sessions` (only token hashes are stored), `invites` (only redeem hashes are stored), `pairs` (a partial unique index allows one live pair per device pair), `mailbox`.
 - Bridge: `invites` (the secret is deleted after use), `peers` (pinned signed bundle, fingerprint, SAS, approvals, seq counters), `messages`, `outbox`, `events` (an audit log with metadata only).
 
-SQLite (`node:sqlite`) is used on both sides in M1. The spec's Postgres relay profile is planned with the Compose milestone.
+SQLite (`node:sqlite`) is used on both sides. The spec's Postgres relay profile is planned with the Compose milestone.
+
+## Process supervision
+
+`agentmesh setup` installs a login service: launchd `dev.agentmesh.agentmeshd` on macOS, systemd `--user agentmeshd.service` on Linux. The service restarts the daemon after a crash but respects a clean `daemon stop`. Whenever a service exists for a home, every on-demand start (`pair`, `mcp`, `daemon start`) goes through that service manager, so only one supervisor ever exists. A second `daemon run` exits 0 ("already running") and never triggers a restart loop.

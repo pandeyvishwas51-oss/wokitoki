@@ -25,6 +25,8 @@ SAS         = BLAKE2b-32("agentmesh-sas-v1\0" ‖ pairId ‖ fp_inviter ‖ fp_j
 
 Lifetime is 30 s to 1 h (default 10 min). An invite redeems once. After 5 wrong secrets it is locked.
 
+**Peer-to-peer invites** use `"amp2." ‖ base64url(pairId[16] ‖ secret[32] ‖ inviterSignPub[32])`. The inviter's signing key is also its DHT address. There is no redeem token: the MAC proves knowledge of the secret, and the inviter enforces expiry, single use and lockout itself.
+
 ## Pair decisions
 
 ```
@@ -66,6 +68,17 @@ All bodies are JSON. Errors look like `{ error: code, message }`. Authenticated 
 | `GET /v1/ws` | first frame | WebSocket mailbox | close 4401 unauthorized, 4400 bad frame |
 
 WebSocket frames. The client sends `{t:"auth", token}` first (within 5 s; the token never goes in the URL), then `{t:"ack", id}`. The server sends `{t:"ready"}`, `{t:"ping"}` (every 15 s), and `{t:"item", item}`, where `item` is one of `envelope | pair_request | pair_decision`. Items are delivered in mailbox order, resent on every reconnect until acked, and deleted on ack.
+
+## Peer-to-peer frames
+
+Frames are newline-delimited JSON (≤ 160 KiB each) inside the Noise-encrypted HyperDHT stream (`P2PFrame` in `packages/protocol`):
+
+| Frame | Direction | Meaning |
+|---|---|---|
+| `{t:"join", pairId, joiner, mac}` | joiner → inviter | redeem an amp2 invite |
+| `{t:"join_ok", pairId, inviter}` / `{t:"join_err", pairId, status, code, message}` | inviter → joiner | result; after an error the connection is closed |
+| `{t:"item", item}` | either way | a `MailboxItem` (`envelope` or `pair_decision`); its sender must equal the stream's authenticated key |
+| `{t:"ack", id}` / `{t:"nack", id, code, message, permanent}` | reply | permanent nack codes: `not_paired`, `sender_mismatch`, `expired`, `rejected` |
 
 ## Bridge control API (Unix socket, local user only)
 

@@ -1,4 +1,4 @@
-# Threat model (Milestone 1)
+# Threat model
 
 No software is unhackable. This document says what M1 defends against, how, which test proves it, and what it does **not** defend against.
 
@@ -35,14 +35,27 @@ Device private keys · message plaintext · pairing integrity (who is paired wit
 | Local key theft by other OS users | 0700 home, 0600 key/DB/socket, daemon umask 077; refuses keys readable by group or others | security test |
 | Prompt injection via messages | AgentMesh never runs or forwards message content; no execution path exists in M1 | by construction |
 
-## Known gaps (not defended in M1)
+## Peer-to-peer mode (default)
 
-1. **No forward secrecy.** Sessions come from static X25519 keys. If a device key is stolen, an attacker who also recorded past ciphertext can decrypt it. Plan: X3DH-style prekeys plus a Double Ratchet from a vetted implementation, with no homemade ratchet.
+| Threat | Control |
+|---|---|
+| Stranger scans or connects to your daemon | DHT firewall: only pending/active peer keys may connect. Unknown keys are allowed only while an invite is open, get one answer per connection, and are locked out after 5 bad MACs. |
+| Someone impersonates your friend on the network | The Noise handshake authenticates both static keys; the remote key must equal the pinned peer key. Items claiming another sender get `sender_mismatch`. |
+| Man in the middle during join | The joiner dials the key inside the invite, and Noise proves the responder holds it. The returned bundle must carry that same key. The MAC proves the joiner knows the invite secret. |
+| Recorded traffic decrypted later | The Noise channel uses ephemeral keys (forward secrecy for the transport). Nothing is stored in transit. |
+| Revoked peer keeps talking | Its key is firewalled immediately. The signed revoke goes out through the outbox and is accepted by the peer, so a peer that ignores it still cannot connect. |
+
+What P2P mode exposes: your peer learns your IP address. DHT nodes see that your key is announced, and lookups reveal which keys are being looked up. On networks that block UDP or use strict symmetric NAT on both ends, no connection is possible and messages stay queued. The same Ed25519 key is used for AgentMesh signatures and as the Noise static key (HyperDHT's own design); the protocols are domain-separated, but this is key reuse across protocols and is disclosed as such.
+
+## Known gaps
+
+1. **No message-layer forward secrecy.** Envelope keys come from static X25519 keys. In relay mode, a stolen device key plus captured relay ciphertext decrypts past messages. In P2P mode the Noise transport layer limits this to an attacker who also broke or recorded the Noise session keys. Plan: X3DH-style prekeys plus a Double Ratchet from a vetted implementation, with no homemade ratchet.
 2. **No key rotation or device-loss recovery.** A lost device means revoke and pair again with a new identity.
-3. **Metadata is visible to the relay:** device ids, pair graph, timing, sizes, online presence.
-4. **Open relay registration.** Anyone who can reach the relay can register devices. Throttling is rate limits only.
+3. **Metadata.** Relay mode: the relay sees device ids, the pair graph, timing, sizes and presence. P2P mode: peers see each other's IP addresses, and the DHT sees key announcements and lookups.
+4. **Open relay registration** (relay mode). Anyone who can reach the relay can register devices. Throttling is rate limits only.
 5. **Local plaintext at rest.** `bridge.db` stores message history protected only by file permissions. Use full-disk encryption.
 6. **Keys in files, not the OS keychain.**
 7. **6-digit SAS** gives a 1-in-10^6 chance for an active MITM that also stole the invite token and ground keys to match. The fingerprint and token commitment are the primary defense; humans can also compare full fingerprints.
-8. **No TLS enforcement** in the relay or bridge. Terminate TLS in front of the relay.
+8. **No TLS enforcement** in relay mode. Terminate TLS in front of the relay.
 9. **No external cryptography review.** This is required before any production security claim.
+10. **P2P join lockout counters are kept in memory.** A daemon restart resets them; invites expire within an hour regardless.

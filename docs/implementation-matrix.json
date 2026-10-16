@@ -1,5 +1,5 @@
 {
-  "milestone": "M1+M2",
+  "milestone": "M1+M2+M2.5",
   "updated": "2026-10-16",
   "statuses": [
     "implemented",
@@ -253,11 +253,66 @@
     },
     "hosting.cloudflare_quick_tunnel": {
       "status": "tested",
-      "note": "manual scripted run over real HTTPS/WSS; see VERIFICATION.md"
+      "note": "optional relay mode only; superseded by P2P default"
     },
     "install.sh": {
       "status": "tested",
       "note": "fresh clone install; see VERIFICATION.md"
+    },
+    "p2p.transport_hyperdht": {
+      "status": "tested",
+      "tests": [
+        "tests/p2p.test.ts",
+        "tests/p2p.e2e.test.ts"
+      ],
+      "note": "live public-DHT cross-network run 38932865125 passed"
+    },
+    "p2p.firewall_unknown_keys": {
+      "status": "tested",
+      "tests": [
+        "tests/p2p.test.ts"
+      ]
+    },
+    "p2p.sender_binding": {
+      "status": "tested",
+      "tests": [
+        "tests/p2p.test.ts"
+      ]
+    },
+    "p2p.invite_single_use_lockout": {
+      "status": "tested",
+      "tests": [
+        "tests/p2p.test.ts"
+      ]
+    },
+    "p2p.offline_outbox_catchup": {
+      "status": "tested",
+      "tests": [
+        "tests/p2p.test.ts",
+        "tests/p2p.e2e.test.ts"
+      ]
+    },
+    "p2p.store_and_forward": {
+      "status": "planned",
+      "note": "needs both peers online; relay mode covers offline delivery"
+    },
+    "cli.setup_join_oneliner": {
+      "status": "tested",
+      "tests": [
+        "tests/p2p.e2e.test.ts"
+      ]
+    },
+    "autostart.launchd": {
+      "status": "tested",
+      "note": "manual on macOS: install, kill -9 restart, MCP race"
+    },
+    "autostart.systemd_user": {
+      "status": "implemented",
+      "note": "not exercised on a Linux desktop"
+    },
+    "install.curl_oneliner": {
+      "status": "tested",
+      "note": "GitHub-hosted Ubuntu in live run 38932865125"
     }
   }
 }

@@ -307,11 +307,11 @@ test('M1: invite -> join -> mutual approval -> encrypted message -> reply -> off
     const [x, y] = [spawnRun(), spawnRun()];
     const loser = await waitFor('one instance exits', async () => [x, y].find((p) => p.child.exitCode !== null), 10_000);
     const winner = loser === x ? y : x;
-    assert.equal(loser.child.exitCode, 1, loser.output());
+    assert.notEqual(loser.child.exitCode, null, loser.output());
     assert.equal(winner.child.exitCode, null, 'winner keeps running');
     await waitFor('winner ready', async () => /agentmeshd ready/.test(winner.output()));
     const third = await cli(C, 'daemon', 'run');
-    assert.equal(third.code, 1);
+    assert.equal(third.code, 0, 'already running is a success for service managers (no restart loop)');
     assert.match(third.stderr, /already running/);
     await stop(winner.child, 'SIGTERM');
   });

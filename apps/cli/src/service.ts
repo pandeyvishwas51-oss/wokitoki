@@ -1,7 +1,7 @@
 // Start agentmeshd automatically at login: launchd on macOS, systemd --user on Linux.
 // Restarts only after a crash; `agentmesh daemon stop` (clean exit) is respected until next login.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -16,11 +16,27 @@ function servicePath(): string {
   throw new Error('autostart is supported on macOS (launchd) and Linux (systemd --user) only');
 }
 
-export function serviceInstalled(): boolean {
+/** True when a login service exists and runs the daemon for this exact home. */
+export function serviceInstalledFor(home: string): boolean {
   try {
-    return existsSync(servicePath());
+    const path = servicePath();
+    return existsSync(path) && readFileSync(path, 'utf8').includes(process.platform === 'darwin' ? `<string>${xml(home)}</string>` : sh(home));
   } catch {
     return false;
+  }
+}
+
+/** Ask the service manager to (re)start the daemon, so there is only ever one supervisor. */
+export function startService(): void {
+  if (process.platform === 'darwin') {
+    const domain = `gui/${process.getuid!()}`;
+    try {
+      execFileSync('launchctl', ['kickstart', `${domain}/${LABEL}`], { stdio: 'ignore' });
+    } catch {
+      execFileSync('launchctl', ['bootstrap', domain, servicePath()], { stdio: 'ignore' }); // not loaded yet
+    }
+  } else {
+    execFileSync('systemctl', ['--user', 'start', 'agentmeshd.service'], { stdio: 'ignore' });
   }
 }
 

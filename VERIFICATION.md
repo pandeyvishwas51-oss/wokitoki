@@ -1,4 +1,4 @@
-# Verification — Milestones 1 and 2
+# Verification
 
 Date: 2026-10-16 · Machine: macOS (Darwin 25.5, arm64) · Node 25.9.0 and 24.22.0 · pnpm 9.7.0
 
@@ -16,6 +16,26 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 | `pnpm audit --prod` | No known vulnerabilities found |
 | `pnpm licenses list --prod` | MIT 53, ISC 8, BSD-3-Clause 3: all Apache-2.0 compatible |
 | Manual CLI smoke run: 2 homes, relay, `daemon start`, pair, message | worked; output in the M1 report |
+
+## Serverless P2P mode (M2.5), verified 2026-10-16
+
+| Check | Result |
+|---|---|
+| `pnpm test` (Node 25.9.0) | **56 / 56 pass** (~55 s). Includes `tests/p2p.test.ts` (7, in-process on a local HyperDHT testnet) and `tests/p2p.e2e.test.ts` (6, multi-process, CLI only) |
+| P2P in-process: pairing, same verify code, dual approval, message + receipt + reply | pass |
+| P2P: single-use invite, 5 wrong secrets lock it, strangers firewalled afterwards | pass |
+| P2P firewall: unknown key cannot connect with no open invite; with an invite open, a non-join item gets `nack not_paired` and is disconnected | pass |
+| P2P malicious raw peer (speaks HyperDHT directly with a paired key): spoofed sender gets `nack sender_mismatch`; replayed envelope acked but not duplicated | pass |
+| P2P offline: message stays `queued` while the peer is down, delivered after the peer restarts | pass |
+| P2P revoke: peer learns it; the revoked key can no longer connect | pass |
+| P2P CLI e2e: `setup`, `pair create` prints the curl one-liner, `setup --join` on a fresh agent, same verify code, approve, both directions, offline catch-up, revoke | pass |
+| GitHub Actions CI on commit dfc97aa (ubuntu-latest + macos-latest, Node 24) | **success on both** (P2P tests run on Linux too) |
+| **Live cross-network run on the public internet** (`p2p-live-check.yml`, run 38932865125): a GitHub-hosted Ubuntu VM ran the public `curl … install.sh \| bash -s -- --join` one-liner and paired with a Mac behind a home NAT. No server, relay or tunnel. | **passed**. Both sides showed verify code `543 256`. VM → Mac message delivered with receipt; Mac → VM reply delivered within 3 s. Both reported `peer-to-peer [online, behind NAT (hole punching)]`. |
+| launchd autostart (`agentmesh setup` on this Mac) | service `running`. After `kill -9`, launchd restarted it. |
+| Supervisor race: `kill -9` while an MCP client auto-starts the daemon | first attempt found a bug: an unsupervised daemon plus a launchd restart loop. Fixed: auto-start goes through the service manager, and "already running" exits 0. Retested: exactly one daemon, supervised by launchd. |
+| `claude mcp get agentmesh` / `codex mcp get agentmesh` after `setup` | Claude Code `✔ Connected`; Codex entry present (`enabled: true`) |
+
+Not verified for P2P: two machines both behind strict symmetric/carrier NAT, or a network that blocks UDP (expected to fail; documented, with relay mode as the fallback); systemd autostart on a real Linux desktop (the unit file is written, but only launchd was exercised); Codex actually calling the tools.
 
 ## Milestone 2 and real-world setup checks (2026-10-16)
 

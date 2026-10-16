@@ -5,11 +5,11 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, openSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { installService, serviceInstalled, uninstallService } from './service.ts';
+import { installService, serviceInstalledFor, startService, uninstallService } from './service.ts';
 import { formatFingerprint, fingerprint } from '@agentmesh/crypto';
 import { BridgeError, type MessageView, type PeerView } from '@agentmesh/bridge';
 import { homePaths, initHome, loadHome, resolveHome, saveConfig } from '@agentmesh/bridge/home';
-import { callDaemon, DaemonUnavailable, runDaemon } from '@agentmesh/bridge/control';
+import { callDaemon, DaemonAlreadyRunning, DaemonUnavailable, runDaemon } from '@agentmesh/bridge/control';
 
 const SELF = fileURLToPath(import.meta.url);
 const BIN = resolve(dirname(SELF), '../bin/agentmesh.js');
@@ -179,14 +179,27 @@ const showStatus = run(async () => out(await daemon<Status>('GET', '/status'), s
 const d = program.command('daemon').description('manage agentmeshd, the local AgentMesh Bridge');
 d.command('run')
   .description('run agentmeshd in the foreground')
-  .action(run(() => runDaemon(ctx().home)));
+  .action(
+    run(async () => {
+      try {
+        await runDaemon(ctx().home);
+      } catch (e) {
+        // Desired state already reached: exit 0 so a service manager does not restart-loop.
+        if (!(e instanceof DaemonAlreadyRunning)) throw e;
+        console.error(e.message);
+      }
+    }),
+  );
 async function startDaemonInBackground(waitConnectedMs = 3_000): Promise<Status> {
   const { home, socket } = ctx();
   loadHome(home); // fail fast with a clear message if not initialized
   const up = () => callDaemon(socket, 'GET', '/status').then(() => true, () => false);
   if (!(await up())) {
-    const log = openSync(homePaths(home).log, 'a', 0o600);
-    spawn(process.execPath, [SELF, '--home', home, 'daemon', 'run'], { detached: true, stdio: ['ignore', log, log] }).unref();
+    if (serviceInstalledFor(home)) startService();
+    else {
+      const log = openSync(homePaths(home).log, 'a', 0o600);
+      spawn(process.execPath, [SELF, '--home', home, 'daemon', 'run'], { detached: true, stdio: ['ignore', log, log] }).unref();
+    }
     for (let i = 0; i < 100 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
     if (!(await up())) throw new Error(`agentmeshd failed to start; see ${homePaths(home).log}`);
   }
