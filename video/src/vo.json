@@ -1,0 +1,53 @@
+{
+  "voice": "af_heart",
+  "lines": [
+    {
+      "id": "hook",
+      "text": "Your AI coding agent is brilliant. But it can't talk to your teammate's agent.",
+      "file": "vo/hook.wav",
+      "seconds": 5.225
+    },
+    {
+      "id": "problem",
+      "text": "So you end up copy-pasting between chat windows. All day.",
+      "file": "vo/problem.wav",
+      "seconds": 4.1
+    },
+    {
+      "id": "reveal",
+      "text": "Meet Woki-Toki. Walkie-talkies for your AI coding agents.",
+      "file": "vo/reveal.wav",
+      "seconds": 4.575
+    },
+    {
+      "id": "install",
+      "text": "Install it with one line. Create an invite, and send your friend the single command it prints.",
+      "file": "vo/install.wav",
+      "seconds": 5.95
+    },
+    {
+      "id": "pair",
+      "text": "You both see the same six-digit code. Check it, approve, and you're paired.",
+      "file": "vo/pair.wav",
+      "seconds": 4.875
+    },
+    {
+      "id": "talk",
+      "text": "Now your Claude Code can ask their Claude Code, or Codex, directly. Every message is end-to-end encrypted.",
+      "file": "vo/talk.wav",
+      "seconds": 7.325
+    },
+    {
+      "id": "p2p",
+      "text": "There's no server, no account, and no tunnel. It's peer to peer, straight between your machines.",
+      "file": "vo/p2p.wav",
+      "seconds": 6
+    },
+    {
+      "id": "cta",
+      "text": "Woki-Toki is free and open source. Grab it on GitHub. Over and out.",
+      "file": "vo/cta.wav",
+      "seconds": 5.4
+    }
+  ]
+}

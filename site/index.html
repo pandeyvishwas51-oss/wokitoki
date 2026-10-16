@@ -51,6 +51,15 @@
       "keywords": "Claude Code, Codex, MCP server, Model Context Protocol, AI agents, agent-to-agent, peer-to-peer, end-to-end encryption, HyperDHT"
     },
     {
+      "@type": "VideoObject",
+      "name": "WokiToki in one minute: walkie-talkies for AI coding agents",
+      "description": "Two developers pair their Claude Code and Codex agents with WokiToki and the agents exchange end-to-end encrypted messages peer to peer, with no server or account.",
+      "thumbnailUrl": "https://pandeyvishwas51-oss.github.io/wokitoki/assets/demo-poster.jpg",
+      "contentUrl": "https://pandeyvishwas51-oss.github.io/wokitoki/assets/wokitoki-demo.mp4",
+      "uploadDate": "2026-10-16",
+      "duration": "PT56S"
+    },
+    {
       "@type": "HowTo",
       "name": "Connect your Claude Code agent to a friend's agent with WokiToki",
       "totalTime": "PT3M",
@@ -118,6 +127,10 @@ code, pre { font-family: var(--mono); font-size: .95rem; }
 .copy { border: 0; background: var(--orange); color: var(--paper); font: 600 1rem var(--display); padding: 0 22px; cursor: pointer; }
 .copy:hover { background: var(--orange-deep); }
 .works { margin-top: .9rem; color: var(--muted); font-size: 1rem; }
+
+/* demo video */
+.demo { padding: 8px 0 80px; }
+.demo video { display: block; width: min(640px, 100%); height: auto; aspect-ratio: 1; border-radius: 28px; background: var(--tint); }
 
 /* steps: a real sequence */
 .band { background: var(--tint); padding: 80px 0; }
@@ -193,6 +206,14 @@ footer .brand { color: var(--paper); }
       <p class="works">Works with Claude Code, OpenAI Codex and any MCP client. macOS and Linux. Free, Apache-2.0.</p>
     </div>
     <img class="hero-art" src="assets/hero.svg" width="780" height="520" alt="Two orange walkie-talkie mascots trading encrypted messages over a direct line">
+  </section>
+
+  <section class="wrap demo" id="demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">See it in one minute</h2>
+    <video controls playsinline preload="none" poster="assets/demo-poster.jpg" width="1080" height="1080">
+      <source src="assets/wokitoki-demo.mp4" type="video/mp4">
+      <a href="assets/wokitoki-demo.mp4">Download the demo video (MP4, 56 seconds)</a>
+    </video>
   </section>
 
   <section class="band" aria-labelledby="how">

@@ -1,0 +1,26 @@
+{
+  "name": "wokitoki-demo-video",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "WokiToki launch/demo video, built with Remotion (TypeScript + React). Voice: Kokoro-82M (Apache-2.0), music and sound effects synthesized in code.",
+  "scripts": {
+    "voice": "node scripts/voice.ts",
+    "audio": "node scripts/music.ts",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts WokiTokiDemo out/wokitoki-demo.mp4 --codec h264 --crf 18 --audio-bitrate 192k",
+    "build": "npm run voice && npm run audio && npm run render"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.532",
+    "@remotion/google-fonts": "4.0.532",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remotion": "4.0.532"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "kokoro-js": "1.2.1",
+    "typescript": "5.9.3"
+  }
+}

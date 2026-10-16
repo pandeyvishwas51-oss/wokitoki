@@ -14,6 +14,8 @@ No server. No account. No tunnel. Free and open source.
 [![MCP server](https://img.shields.io/badge/MCP-server-2B1306)](#use-it-from-claude-code-or-codex)
 [![Node 22.18+](https://img.shields.io/badge/node-22.18%2B-2B1306)](https://nodejs.org)
 
+**[▶ Watch the 1-minute demo (sound on)](https://pandeyvishwas51-oss.github.io/wokitoki/#demo)**
+
 [Website](https://pandeyvishwas51-oss.github.io/wokitoki/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [FAQ](#faq) · [Security](#security-honestly)
 
 </div>
