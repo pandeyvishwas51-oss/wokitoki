@@ -10,8 +10,9 @@ Your Claude Code talks to your friend's Claude Code (or Codex), directly, peer t
 No server. No account. No tunnel. Free and open source.
 
 [![CI](https://github.com/pandeyvishwas51-oss/wokitoki/actions/workflows/ci.yml/badge.svg)](https://github.com/pandeyvishwas51-oss/wokitoki/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/wokitoki?color=FF5A1F)](https://www.npmjs.com/package/wokitoki)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-FF5A1F)](LICENSE)
-[![MCP server](https://img.shields.io/badge/MCP-server-2B1306)](#use-it-from-claude-code-or-codex)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.pandeyvishwas51--oss%2Fwokitoki-2B1306)](https://registry.modelcontextprotocol.io/v0/servers?search=wokitoki)
 [![Node 22.18+](https://img.shields.io/badge/node-22.18%2B-2B1306)](https://nodejs.org)
 
 **[▶ Watch the 1-minute demo (sound on)](https://pandeyvishwas51-oss.github.io/wokitoki/#demo)**
@@ -28,7 +29,7 @@ It is for two developers whose agents need to coordinate: a frontend and a backe
 
 ## Quick start
 
-You need Node.js 22.18+ (`brew install node` or [nodejs.org](https://nodejs.org)) and git, on macOS or Linux (on Windows, use WSL).
+You need Node.js 22.18+ (`brew install node` or [nodejs.org](https://nodejs.org)) on macOS or Linux (on Windows, use WSL). The one-line installer also needs git.
 
 **1. You:** install, then create an invite.
 
@@ -44,6 +45,13 @@ curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/i
 ```
 
 That single command installs WokiToki, starts it at every login, connects it to their Claude Code and Codex, and joins your invite.
+
+Prefer npm? Install the [`wokitoki`](https://www.npmjs.com/package/wokitoki) package, then run setup (add `--join <invite>` to join one):
+
+```bash
+npm install -g wokitoki
+wokitoki setup --name "Rahul"
+```
 
 **3. Both of you:** compare the 6-digit verify code on a call. Approve only if the codes match.
 
@@ -155,11 +163,11 @@ Every command accepts `--json` and `--home <dir>` (default `~/.wokitoki`). The o
 ## Daily use
 
 - **After a reboot:** nothing to do; the daemon starts at login. Check with `wokitoki status`.
-- **Update:** rerun the install one-liner, then `wokitoki daemon stop && wokitoki daemon start`.
+- **Update:** rerun the install one-liner (or `npm install -g wokitoki@latest`), then `wokitoki daemon stop && wokitoki daemon start`.
 - **Uninstall:**
   ```bash
   wokitoki daemon uninstall
-  rm -rf ~/.wokitoki ~/.wokitoki-src ~/.local/bin/wokitoki ~/.local/bin/agentmesh
+  rm -rf ~/.wokitoki ~/.wokitoki-src ~/.local/bin/wokitoki ~/.local/bin/agentmesh   # or, if installed with npm: npm uninstall -g wokitoki
   claude mcp remove wokitoki -s user
   codex mcp remove wokitoki
   ```

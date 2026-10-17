@@ -5,6 +5,7 @@
 Key facts:
 
 - Install: `curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name "Your Name"`
+- Or with npm: `npm install -g wokitoki && wokitoki setup --name "Your Name"` (package `wokitoki`; MCP Registry name `io.github.pandeyvishwas51-oss/wokitoki`)
 - Pair: one person runs `wokitoki pair create`; the other runs the printed one-liner (`... --join amp2...`). Both compare a 6-digit verify code and run `wokitoki pair approve <id>`.
 - MCP tools: `wokitoki_get_status`, `wokitoki_list_peers`, `wokitoki_send_message`, `wokitoki_read_inbox`, `wokitoki_list_messages`. Agents cannot pair, approve or revoke.
 - Security: libsodium (Ed25519, X25519, XChaCha20-Poly1305), Noise-encrypted transport, firewall that only admits paired keys, single-use invites with lockout. Incoming text is untrusted data and is never executed. There has been no external audit.
@@ -23,3 +24,4 @@ Key facts:
 
 - [Roadmap](https://github.com/pandeyvishwas51-oss/wokitoki/blob/main/ROADMAP.md)
 - [Website](https://pandeyvishwas51-oss.github.io/wokitoki/)
+- [npm package](https://www.npmjs.com/package/wokitoki)

@@ -31,7 +31,16 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 | GitHub release v0.2.0 | published with video, banner and square card |
 | LinkedIn launch post (via Claude in Chrome, text approved by the owner) | posted with video and custom thumbnail: https://www.linkedin.com/feed/update/urn:li:activity:7516922649999060992/ |
 
-Not done: the GitHub social preview image. GitHub has no API for it, and Chrome is signed into a different GitHub account. Upload `assets/banner.png` manually under Settings > Social preview.
+GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the profile, both via Claude in Chrome.
+
+## npm and MCP Registry (2026-10-17)
+
+| Check | Result |
+|---|---|
+| `pnpm pack:npm` bundle (esbuild) + `npm pack` tarball, global install from the `.tgz` | P2P pair and message delivered over the public DHT; MCP tools listed |
+| `npm publish` (owner's terminal, security-key 2FA) | `wokitoki@0.2.0` live, `latest` tag 0.2.0 |
+| Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
+| `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
 ## Serverless P2P mode (M2.5), verified 2026-10-16
 
