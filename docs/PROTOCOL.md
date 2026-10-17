@@ -89,7 +89,7 @@ Per pairing direction, with `k` = that direction's session key (the sender's `tx
 
 The mutable record (`seq` = publish time in ms) is `seal({"v":1,"ack":<highest seq received from the peer>,"items":[[seq, manifestHash], …]})`, at most 12 items, oldest first. Each item is one outbox envelope: `seal(envelope JSON)` split into ≤ 1000-byte immutable chunks; the manifest is an immutable value holding their 32-byte hashes in order (base64url in the index). The reader skips items with `seq ≤` its last received seq, stops at the first item it cannot fetch or open (so order is kept), and treats `ack` as delivery confirmation for the outbox.
 
-## Bridge control API (Unix socket, local user only)
+## Bridge control API (Unix socket or Windows named pipe, local user only)
 
 `GET /status`, `GET /identity`, `POST /invites {ttlMs?}`, `POST /invites/join {token}`, `GET /peers?state=`, `POST /peers/decision {ref, decision}`, `POST /messages {to, text, replyTo?}`, `GET /messages?peer=&limit=`, `GET /events?limit=`, `POST /shutdown`.
 

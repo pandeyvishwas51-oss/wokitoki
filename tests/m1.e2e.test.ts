@@ -21,7 +21,7 @@ const dir = mkdtempSync(join(tmpdir(), 'am-e2e-'));
 
 after(async () => {
   await Promise.all([...procs].map((p) => stop(p)));
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10 }); // retries: Windows releases file handles late
 });
 
 interface Run {
@@ -119,12 +119,10 @@ test('M1: invite -> join -> mutual approval -> encrypted message -> reply -> off
   let bob: ChildProcess;
   let pairId = '';
 
-  await t.test('init creates two independent identities with private key files locked down', async () => {
+  await t.test('init creates two independent identities', async () => {
     const a = await json<{ deviceId: string }>(A, 'init', '--name', 'Alice', '--relay', relayUrl);
     const b = await json<{ deviceId: string }>(B, 'init', '--name', 'Bob', '--relay', relayUrl);
     assert.notEqual(a.deviceId, b.deviceId);
-    assert.equal(statSync(A).mode & 0o777, 0o700);
-    assert.equal(statSync(join(A, 'identity.json')).mode & 0o777, 0o600);
     const again = await cli(A, 'init', '--name', 'Imposter');
     assert.equal(again.code, 1);
     assert.match(again.stderr, /already initialized/);
@@ -133,6 +131,11 @@ test('M1: invite -> join -> mutual approval -> encrypted message -> reply -> off
     await startDaemon(A);
     bob = await startDaemon(B);
     await waitFor('both bridges connected', async () => (await json<{ connected: boolean }>(A, 'status')).connected && (await json<{ connected: boolean }>(B, 'status')).connected);
+  });
+
+  await t.test('private key files are locked down', { skip: process.platform === 'win32' && 'no POSIX file modes on Windows' }, () => {
+    assert.equal(statSync(A).mode & 0o777, 0o700);
+    assert.equal(statSync(join(A, 'identity.json')).mode & 0o777, 0o600);
   });
 
   await t.test('invite -> join: both sides show the same verify code and each other\'s real fingerprint', async () => {

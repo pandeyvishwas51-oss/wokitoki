@@ -21,7 +21,7 @@ const env = { ...process.env, WOKITOKI_DHT_BOOTSTRAP: testnet.bootstrap.map((n) 
 after(async () => {
   for (const h of [A, B, C]) await cli(h, 'daemon', 'stop');
   await testnet.destroy();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
 });
 
 function cli(home: string, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -71,6 +71,7 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
   await t.test('pair create prints a one-line onboarding command; setup --join pairs a brand-new agent', async () => {
     const human = await cli(A, 'pair', 'create');
     assert.match(human.stdout, /curl -fsSL https:\/\/raw\.githubusercontent\.com\/.+install\.sh \| bash -s -- --name "<their name>" --join amp2\./);
+    assert.match(human.stdout, /npm install -g wokitoki\n +wokitoki setup --name "<their name>" --join amp2\./);
     const inv = await json<{ token: string; pairId: string }>(A, 'pair', 'create');
     pairId = inv.pairId;
     const r = await cli(B, 'setup', '--name', 'Bob', '--join', inv.token, '--no-autostart', '--no-mcp');
@@ -110,13 +111,13 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
 
   await t.test('setup connects the editors it finds and never overwrites a config it cannot parse', async () => {
     const H = join(dir, 'fakehome');
-    const vsc = join(H, process.platform === 'darwin' ? 'Library/Application Support/Code/User' : '.config/Code/User');
+    const vsc = join(H, { darwin: 'Library/Application Support/Code/User', win32: 'AppData/Roaming/Code/User' }[process.platform as string] ?? '.config/Code/User');
     for (const d of [join(H, '.cursor'), join(H, '.codeium/windsurf'), vsc]) mkdirSync(d, { recursive: true });
     writeFileSync(join(vsc, 'mcp.json'), JSON.stringify({ servers: { other: { type: 'stdio', command: 'x' } }, inputs: [] }));
     const jsonc = '{\n  // mine\n  "mcpServers": {}\n}\n';
     writeFileSync(join(H, '.codeium/windsurf/mcp_config.json'), jsonc);
-    // No claude/codex on PATH, so only the JSON-file editors under the fake HOME are touched.
-    const r = await cliEnv({ ...env, HOME: H, PATH: dirname(process.execPath) }, C, 'setup', '--name', 'Carol', '--no-autostart');
+    // No claude/codex on PATH, so only the JSON-file editors under the fake HOME are touched (Windows: USERPROFILE, APPDATA).
+    const r = await cliEnv({ ...env, HOME: H, USERPROFILE: H, APPDATA: join(H, 'AppData/Roaming'), PATH: dirname(process.execPath) }, C, 'setup', '--name', 'Carol', '--no-autostart');
     assert.equal(r.code, 0, `${r.stderr}\n${r.stdout}`);
     assert.match(r.stdout, /added to Cursor, VS Code/);
     assert.match(r.stdout, /could not update Windsurf/);

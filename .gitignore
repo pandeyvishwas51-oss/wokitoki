@@ -6,3 +6,4 @@ node_modules/
 agentmesh_v2_prototype_and_spec.zip
 _preview/
 dist-npm/
+.claude/worktrees/

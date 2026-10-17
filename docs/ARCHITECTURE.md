@@ -34,7 +34,7 @@ Both transports implement one interface (`apps/bridge/src/transport.ts`). Pairin
 
 ## Relay transport (optional)
 
-Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.wokitoki/wokitoki.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it.
+Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.wokitoki/wokitoki.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it. On Windows it is a named pipe, `\\.\pipe\wokitoki-<hash of the home path>`, with Node's default pipe ACL.
 
 ## Responsibilities
 
@@ -83,4 +83,4 @@ SQLite (`node:sqlite`) is used on both sides. The spec's Postgres relay profile 
 
 ## Process supervision
 
-`wokitoki setup` installs a login service: launchd `dev.wokitoki.daemon` on macOS, systemd `--user wokitoki.service` on Linux. The service restarts the daemon after a crash but respects a clean `daemon stop`. Whenever a service exists for a home, every on-demand start (`pair`, `mcp`, `daemon start`) goes through that service manager, so only one supervisor ever exists. A second `daemon run` exits 0 ("already running") and never triggers a restart loop.
+`wokitoki setup` installs a login service: launchd `dev.wokitoki.daemon` on macOS, systemd `--user wokitoki.service` on Linux, and on Windows a hidden launcher `wokitoki.vbs` in the user's Startup folder (no admin rights; it does not restart the daemon after a crash). The service restarts the daemon after a crash but respects a clean `daemon stop`. Whenever a service exists for a home, every on-demand start (`pair`, `mcp`, `daemon start`) goes through that service manager, so only one supervisor ever exists. A second `daemon run` exits 0 ("already running") and never triggers a restart loop.

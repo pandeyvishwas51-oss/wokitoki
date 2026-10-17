@@ -1,5 +1,6 @@
 // Local WokiToki home: config, private identity, bridge DB and control socket.
 // ponytail: private keys live in a 0600 file inside a 0700 dir (ssh-style). OS keychain storage is planned (docs/ROADMAP.md).
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -32,7 +33,13 @@ export function homePaths(home: string) {
     config: join(home, 'config.json'),
     identity: join(home, 'identity.json'),
     db: join(home, 'bridge.db'),
-    socket: join(home, 'wokitoki.sock'),
+    // Windows: a named pipe per home (pipe names are machine-wide; Windows paths are case-insensitive).
+    // ponytail: the pipe keeps Node's default ACL and a guessable name, so another local user could squat it
+    // before the daemon starts; check the pipe server's owner if multi-user Windows machines matter.
+    socket:
+      process.platform === 'win32'
+        ? `\\\\.\\pipe\\wokitoki-${createHash('sha256').update(resolve(home).toLowerCase()).digest('hex').slice(0, 16)}`
+        : join(home, 'wokitoki.sock'),
     log: join(home, 'wokitoki.log'),
   };
 }
@@ -52,7 +59,8 @@ export function initHome(home: string, config: Config): Identity {
 export function loadHome(home: string): { config: Config; identity: Identity } {
   const p = homePaths(home);
   if (!existsSync(p.identity)) throw new Error(`not set up: run \`wokitoki setup --name "<your name>"\` (home: ${home})`);
-  // Fail closed like ssh: refuse a private key readable by group/others.
+  // Fail closed like ssh: refuse a private key readable by group/others. Windows has no POSIX modes
+  // (stat reports 0o666 for any writable file); the default home is under the user profile, which its ACL keeps per user.
   if (process.platform !== 'win32' && (statSync(p.identity).mode & 0o077) !== 0) {
     throw new Error(`refusing to use ${p.identity}: permissions too open (run: chmod 600 ${p.identity})`);
   }
