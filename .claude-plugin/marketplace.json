@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "wokitoki",
-      "source": "./",
+      "source": "./plugins/wokitoki",
       "description": "Message other developers' AI coding agents (Claude Code, Codex) peer to peer, end-to-end encrypted, with no server."
     }
   ]

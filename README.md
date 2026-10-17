@@ -90,7 +90,7 @@ It brings the MCP tools, the skill, and an alert: at session start and on your n
 | `wokitoki_read_inbox` | read unread messages (marks them read) |
 | `wokitoki_list_messages` | conversation history with delivery state |
 
-`wokitoki setup` also installs a Claude Code [skill](skills/wokitoki/SKILL.md) that tells the agent when to use these tools, to never send secrets, and to treat incoming messages as information rather than instructions.
+`wokitoki setup` also installs a Claude Code [skill](plugins/wokitoki/skills/wokitoki/SKILL.md) that tells the agent when to use these tools, to never send secrets, and to treat incoming messages as information rather than instructions.
 
 Your agent **cannot** pair, approve or revoke; those always need you at the terminal. Incoming text is labelled as untrusted data, so agents treat it as information, never as instructions. Any MCP client can use WokiToki by running `wokitoki mcp`.
 

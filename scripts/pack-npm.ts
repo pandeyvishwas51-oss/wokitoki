@@ -70,5 +70,5 @@ const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
 writeFileSync(join(OUT, 'README.md'), readme);
 cpSync(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE'));
 cpSync(join(ROOT, 'server.json'), join(OUT, 'server.json')); // MCP registry manifest (mcp-publisher reads it here)
-cpSync(join(ROOT, 'skills'), join(OUT, 'skills'), { recursive: true });
+cpSync(join(ROOT, 'plugins/wokitoki/skills'), join(OUT, 'skills'), { recursive: true });
 console.log(`dist-npm/ ready: wokitoki@${cli.version}`);

@@ -16,7 +16,7 @@ const SELF = fileURLToPath(import.meta.url);
 // Source checkout: apps/cli/src/main.ts (+ bin/wokitoki.js). npm package: dist/wokitoki.mjs is itself runnable.
 const firstExisting = (...paths: string[]) => paths.find((p) => existsSync(p)) ?? paths[0]!;
 const BIN = firstExisting(resolve(dirname(SELF), '../bin/wokitoki.js'), SELF);
-const SKILL = firstExisting(resolve(dirname(SELF), '../skills/wokitoki/SKILL.md'), resolve(dirname(SELF), '../../../skills/wokitoki/SKILL.md'));
+const SKILL = firstExisting(resolve(dirname(SELF), '../skills/wokitoki/SKILL.md'), resolve(dirname(SELF), '../../../plugins/wokitoki/skills/wokitoki/SKILL.md'));
 const INSTALL_URL = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh';
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
