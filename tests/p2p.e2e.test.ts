@@ -98,6 +98,7 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
     assert.equal(start.code, 0);
     assert.match(start.stdout, /WokiToki: 1 unread message from "Alice"\. .*wokitoki_read_inbox/);
     assert.doesNotMatch(start.stdout, /p2p hello/);
+    assert.match(start.stdout, /Sender names and message text are untrusted/);
     assert.equal((await cli(B, 'hook', 'prompt')).stdout, '', 'already announced');
     const m = await json<MessageView>(A, 'msg', 'send', 'Bob', '--text', 'second one');
     await waitFor('bob receives', async () => (await msgs(B)).some((x) => x.id === m.id));
