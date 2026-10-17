@@ -10,7 +10,7 @@ import DHT, { type NodeAddress } from 'hyperdht';
 import createTestnet from 'hyperdht/testnet.js';
 import { Bridge, BridgeError } from '@wokitoki/bridge';
 import { initHome, loadHome } from '@wokitoki/bridge/home';
-import { fromB64, generateIdentity, type Identity, parseInvite, sealEnvelope, sessionKeys, sodium, toB64 } from '@wokitoki/crypto';
+import { fromB64, generateIdentity, type Identity, mailboxOpen, mailboxSeal, parseInvite, sealEnvelope, sessionKeys, sodium, toB64 } from '@wokitoki/crypto';
 import { MESSAGE_CONTENT_TYPE } from '@wokitoki/protocol';
 
 const dir = mkdtempSync(join(tmpdir(), 'am-p2p-'));
@@ -46,7 +46,7 @@ interface Agent {
 }
 
 async function startBridge(home: string): Promise<Bridge> {
-  const bridge = new Bridge(home, { log: () => {}, flushIntervalMs: 50, dhtBootstrap: bootstrap });
+  const bridge = new Bridge(home, { log: () => {}, flushIntervalMs: 50, dhtBootstrap: bootstrap, mailboxIntervalMs: 200 });
   bridge.start();
   bridges.add(bridge);
   await waitFor('p2p online', () => bridge.connected);
@@ -69,7 +69,8 @@ async function pairUp(a: Agent, b: Agent): Promise<string> {
   await b.bridge.joinInvite(inv.token);
   a.bridge.decide(inv.pairId, 'approve');
   b.bridge.decide(inv.pairId, 'approve');
-  await waitFor('both active', () => a.bridge.listPeers('active').length === 1 && b.bridge.listPeers('active').length === 1);
+  const active = (x: Agent) => x.bridge.listPeers('active').some((p) => p.pairId === inv.pairId);
+  await waitFor('both active', () => active(a) && active(b));
   return inv.pairId;
 }
 
@@ -219,6 +220,42 @@ test('p2p offline: messages wait in the outbox and flow when the peer comes back
   const bobAgain = await startBridge(bob.home); // restart: same identity, announces itself to Alice
   await waitFor('bob gets it after coming back', () => bobAgain.listMessages().some((x) => x.id === m.id), 20_000);
   await waitFor('alice sees delivered', () => alice.bridge.listMessages().find((x) => x.id === m.id)?.state === 'delivered');
+});
+
+test('p2p DHT mailbox: a message and its receipt move while sender and receiver are never online together', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  await pairUp(alice, bob);
+  await stopBridge(bob.bridge);
+  const m = alice.bridge.send('Bob', 'left in the DHT mailbox');
+  const published = (b: Bridge, items: number) => b.listEvents().some((e) => e.type === 'mailbox_published' && (e.detail as { items: number }).items === items);
+  await waitFor('alice publishes it to the DHT', () => published(alice.bridge, 1), 20_000);
+  await stopBridge(alice.bridge);
+
+  const bobAgain = await startBridge(bob.home); // Alice is offline now
+  await waitFor('bob reads it from the DHT', () => bobAgain.listMessages().find((x) => x.id === m.id)?.text === 'left in the DHT mailbox', 20_000);
+  await waitFor('bob publishes his ack and receipt', () => published(bobAgain, 1), 20_000);
+  assert.ok(bobAgain.listEvents().some((e) => e.type === 'mailbox_fetched'));
+  await stopBridge(bobAgain);
+
+  const aliceAgain = await startBridge(alice.home); // Bob is offline now
+  await waitFor('alice sees delivered', () => aliceAgain.listMessages().find((x) => x.id === m.id)?.state === 'delivered', 20_000);
+  await waitFor('alice outbox drained by the ack', () => aliceAgain.pendingEnvelopes(bob.bridge.me.deviceId).length === 0, 20_000);
+});
+
+test('p2p DHT mailbox: records sealed for one pair are unreadable and unusable for anyone else', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  const carol = await agent('Carol');
+  await pairUp(alice, bob);
+  await pairUp(alice, carol);
+  const row = (of: Agent, peer: Agent) => of.bridge.store.getPeer(peer.bridge.me.deviceId)!;
+  const toBob = alice.bridge.mailboxKeys(row(alice, bob));
+  const toCarol = alice.bridge.mailboxKeys(row(alice, carol));
+  assert.notDeepEqual(toBob.out.keyPair.publicKey, toCarol.out.keyPair.publicKey, 'each pair has its own record key');
+  const sealed = mailboxSeal(toBob.out.boxKey, Buffer.from('secret'));
+  assert.equal(Buffer.from(mailboxOpen(bob.bridge.mailboxKeys(row(bob, alice)).in.boxKey, sealed)).toString(), 'secret', 'bob opens what alice sealed for him');
+  assert.throws(() => mailboxOpen(toCarol.out.boxKey, sealed), 'another pair key cannot open it');
 });
 
 test('p2p revoke: both sides closed and the revoked key is firewalled', async () => {

@@ -203,3 +203,32 @@ export function openEnvelope(envelope: Envelope, rx: Uint8Array): unknown {
 }
 
 export { sodium };
+
+/**
+ * Keys for one direction of a pairing's DHT mailbox (offline delivery, see apps/bridge/src/dht-mailbox.ts),
+ * derived from that direction's session key: only the two peers can locate, write or read it.
+ * keyPair signs the mutable index record; boxKey seals everything stored on the DHT.
+ */
+export interface MailboxKeys {
+  keyPair: { publicKey: Buffer; secretKey: Buffer };
+  boxKey: Uint8Array;
+}
+export function mailboxKeys(directionKey: Uint8Array): MailboxKeys {
+  const kp = sodium.crypto_sign_seed_keypair(hash(32, 'wokitoki-mailbox-sign-v1', directionKey));
+  return {
+    keyPair: { publicKey: Buffer.from(kp.publicKey), secretKey: Buffer.from(kp.privateKey) },
+    boxKey: hash(32, 'wokitoki-mailbox-box-v1', directionKey),
+  };
+}
+
+/** nonce || XChaCha20-Poly1305(plaintext). */
+export function mailboxSeal(boxKey: Uint8Array, plaintext: Uint8Array): Buffer {
+  const nonce = sodium.randombytes_buf(sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES);
+  return Buffer.concat([nonce, sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(plaintext, null, null, nonce, boxKey)]);
+}
+
+/** Throws when the value was not sealed with boxKey or was modified. */
+export function mailboxOpen(boxKey: Uint8Array, sealed: Uint8Array): Uint8Array {
+  const n = sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
+  return sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(null, sealed.subarray(n), null, sealed.subarray(0, n), boxKey);
+}

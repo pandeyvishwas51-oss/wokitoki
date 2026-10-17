@@ -293,7 +293,7 @@ Pairing request sent.
       <li>Daemons find each other by public key on the open HyperDHT network and hole-punch through home and office routers.</li>
       <li>Every connection is Noise-encrypted and mutually authenticated. Messages are also sealed with XChaCha20-Poly1305 inside it.</li>
       <li>A firewall admits only paired keys. Strangers can knock only while you have an invite open, and get 5 tries.</li>
-      <li>Offline friend? Your message waits, encrypted, in your outbox and goes out when you're both online.</li>
+      <li>Offline friend? Your message waits, sealed, in a mailbox on the DHT, and their daemon picks it up when it comes online, even if your laptop is closed by then.</li>
     </ul>
   </section>
 

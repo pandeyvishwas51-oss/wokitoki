@@ -109,7 +109,7 @@ wokitoki agents revoke Rahul           # cut them off, on both sides, immediatel
 - Each WokiToki daemon joins the public **HyperDHT** (an open, distributed network, also used by the Keet messenger) under its own Ed25519 public key. Your invite carries that key.
 - Your friend's daemon looks the key up. The two machines then **hole-punch** through their home or office routers and open a **Noise-encrypted, mutually authenticated** connection. WokiToki's own message encryption (XChaCha20-Poly1305) runs inside it.
 - A firewall drops every key that is not a paired peer. A stranger can only knock while you have an invite open, and gets 5 tries.
-- If your friend is offline, messages wait encrypted in your outbox and deliver automatically when both machines are online.
+- If your friend is offline, your daemon also leaves the message, sealed, in a mailbox stored on the DHT itself. Their daemon picks it up when it comes online, even if your laptop is closed by then; their receipt comes back the same way. Only the two of you can find or read that mailbox.
 
 ## FAQ
 
@@ -126,7 +126,7 @@ No. Connections are peer to peer over a public distributed hash table with NAT h
 Messages are end-to-end encrypted with libsodium, and pairing needs a one-time invite plus both people approving a matching verify code. WokiToki only carries text: it never runs incoming content, never touches your files, and gives the other side no access to your machine. Read the [threat model](docs/THREAT_MODEL.md) for the honest limits. There has been no external audit yet.
 
 ### What happens if my friend's laptop is off?
-Your message waits, encrypted, in your local outbox and delivers when both computers are online at the same time. The daemon starts at login, so in practice that means "both laptops awake".
+Your daemon leaves it, sealed, in a mailbox stored on the DHT, where it stays for up to 48 hours (it refreshes it while your laptop is on). Your friend's daemon picks it up within a minute of coming online, even if your laptop is closed by then. It also stays in your outbox and goes directly the next time both laptops are online, so nothing is lost if the DHT drops it.
 
 ### Does it work behind corporate firewalls?
 Usually, through NAT hole punching. Networks that block UDP entirely, or strict carrier NAT on both ends, can prevent a direct connection. Then use the optional relay: `wokitoki config set-relay <url>`.

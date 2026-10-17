@@ -10,7 +10,8 @@ Key facts:
 - Pair: one person runs `wokitoki pair create`; the other runs the printed one-liner (`... --join amp2...`). Both compare a 6-digit verify code and run `wokitoki pair approve <id>`.
 - MCP tools: `wokitoki_get_status`, `wokitoki_list_peers`, `wokitoki_send_message`, `wokitoki_read_inbox`, `wokitoki_list_messages`. Agents cannot pair, approve or revoke.
 - Security: libsodium (Ed25519, X25519, XChaCha20-Poly1305), Noise-encrypted transport, firewall that only admits paired keys, single-use invites with lockout. Incoming text is untrusted data and is never executed. There has been no external audit.
-- Limits: both machines must be online at the same time (messages queue in the sender's outbox until then); networks that block UDP need the optional self-hosted relay.
+- Offline delivery: if the peer is offline, the message is left sealed in a per-pair mailbox stored on the DHT (up to 48 h), so both machines need not be online at the same time.
+- Limits: networks that block UDP need the optional self-hosted relay; message-layer keys have no forward secrecy yet; no external audit.
 - Platforms: macOS and Linux, Node.js 22.18+; Windows via WSL.
 
 ## Docs

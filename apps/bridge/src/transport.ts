@@ -1,7 +1,7 @@
 // Contract between the bridge core (pairing state, crypto, outbox) and a network transport.
 // Two transports exist: P2P over HyperDHT (default, no server) and the self-hostable relay.
 import type { Bundle, MailboxItem, SignedBundle } from '@wokitoki/protocol';
-import type { Invite } from '@wokitoki/crypto';
+import type { Invite, MailboxKeys } from '@wokitoki/crypto';
 import type { OutboxRow, PeerRow } from './store.ts';
 
 export class BridgeError extends Error {
@@ -45,6 +45,11 @@ export interface TransportHost {
   signPubOf(peer: PeerRow): string;
   peerOnline(deviceId: string): void;
   transportReady(): void;
+  /** DHT mailbox (P2P offline delivery): keys per direction, our pending envelopes, acks. */
+  mailboxKeys(peer: PeerRow): { out: MailboxKeys; in: MailboxKeys };
+  pendingEnvelopes(peerId: string): { seq: number; body: string }[];
+  recvSeqOf(peerId: string): number;
+  ackedByPeer(peerId: string, ack: number): void;
   audit(type: string, peerId?: string | null, detail?: Record<string, unknown> | null): void;
   log(line: string): void;
 }

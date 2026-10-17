@@ -51,6 +51,8 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Plugin installed into a throwaway `CLAUDE_CONFIG_DIR` from this checkout | `wokitoki@wokitoki` 0.3.0 installed; `claude mcp list` shows `plugin:wokitoki:wokitoki ✔ Connected` |
 | Hook shell commands with no `wokitoki` on PATH | SessionStart prints the npm install hint; UserPromptSubmit prints nothing; the MCP command falls back to `npx -y wokitoki mcp` |
 | CI | Node 22.18 (the engines floor) added next to Node 24 on Ubuntu and macOS |
+| DHT mailbox (offline delivery), testnet | sender publishes and goes offline, receiver starts later and reads the message, its receipt and ack flow back the same way; passed 3 runs in a row. Mutation check: with the mailbox disabled the test fails. Sealed records open only with the right pair key. `pnpm check` **61 / 61** |
+| DHT mailbox, live public HyperDHT (2026-10-17) | Alice published 19 s after Bob went offline and then stopped; Bob, started after Alice was gone, had the message 2 s after coming online; Alice, started after Bob was gone, saw `delivered` 3.5 s after coming online. Values over about 1.2 KB time out on the public DHT, so envelopes are chunked to 1000 bytes. |
 
 ## Serverless P2P mode (M2.5), verified 2026-10-16
 

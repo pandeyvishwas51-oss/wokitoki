@@ -30,6 +30,8 @@ import {
   type Identity,
   inviteKeys,
   joinMac,
+  type MailboxKeys,
+  mailboxKeys,
   openEnvelope,
   parseInvite,
   redeemHash,
@@ -58,6 +60,8 @@ export interface BridgeOptions {
   log?: (line: string) => void;
   /** P2P only: DHT bootstrap nodes (tests use a local testnet). Default: public HyperDHT. */
   dhtBootstrap?: NodeAddress[];
+  /** P2P only: how often the DHT mailbox syncs with peers that are not connected. Default 30 s. */
+  mailboxIntervalMs?: number;
 }
 
 export interface PeerView {
@@ -117,7 +121,7 @@ export class Bridge implements TransportHost {
     this.store = new Store(homePaths(home).db);
     this.transport = config.relayUrl
       ? new RelayTransport(this, config.relayUrl, opts.reconnectMaxMs)
-      : new P2PTransport(this, opts.dhtBootstrap);
+      : new P2PTransport(this, opts.dhtBootstrap, opts.mailboxIntervalMs);
   }
 
   get signSk(): string {
@@ -545,6 +549,35 @@ export class Bridge implements TransportHost {
       }
     });
     return { ok: true };
+  }
+
+  // ------------------------------------------------------------ DHT mailbox
+
+  mailboxKeys(peer: PeerRow): { out: MailboxKeys; in: MailboxKeys } {
+    const k = this.keysFor(peer);
+    return { out: mailboxKeys(k.tx), in: mailboxKeys(k.rx) };
+  }
+
+  pendingEnvelopes(peerId: string): { seq: number; body: string }[] {
+    return this.store
+      .listOutbox()
+      .filter((r) => r.peer_id === peerId && r.kind === 'envelope')
+      .map((r) => ({ seq: (JSON.parse(r.body) as Envelope).seq, body: r.body }));
+  }
+
+  recvSeqOf(peerId: string): number {
+    return this.store.getPeer(peerId)?.recv_seq ?? 0;
+  }
+
+  /** The peer confirmed every envelope up to ack (through its DHT mailbox): stop sending those. */
+  ackedByPeer(peerId: string, ack: number): void {
+    this.store.tx(() => {
+      for (const r of this.store.listOutbox()) {
+        if (r.peer_id !== peerId || r.kind !== 'envelope' || (JSON.parse(r.body) as Envelope).seq > ack) continue;
+        this.store.deleteOutbox(r.rowid);
+        if (r.message_id) this.store.advanceMessage(r.message_id, peerId, 'relayed');
+      }
+    });
   }
 
   // ---------------------------------------------------------------- outbox

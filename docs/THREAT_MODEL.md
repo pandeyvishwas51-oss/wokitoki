@@ -43,9 +43,10 @@ Device private keys · message plaintext · pairing integrity (who is paired wit
 | Someone impersonates your friend on the network | The Noise handshake authenticates both static keys; the remote key must equal the pinned peer key. Items claiming another sender get `sender_mismatch`. |
 | Man in the middle during join | The joiner dials the key inside the invite, and Noise proves the responder holds it. The returned bundle must carry that same key. The MAC proves the joiner knows the invite secret. |
 | Recorded traffic decrypted later | The Noise channel uses ephemeral keys (forward secrecy for the transport). Nothing is stored in transit. |
+| DHT nodes read or forge offline mail | The mailbox record key and seal key are derived from the pair's session key, so nobody else can locate, write or read them. Index, envelopes and chunks are sealed with XChaCha20-Poly1305; chunks are content-addressed. Envelopes inside are still the normal AEAD envelopes, accepted only from the pinned peer and only with a new seq. |
 | Revoked peer keeps talking | Its key is firewalled immediately. The signed revoke goes out through the outbox and is accepted by the peer, so a peer that ignores it still cannot connect. |
 
-What P2P mode exposes: your peer learns your IP address. DHT nodes see that your key is announced, and lookups reveal which keys are being looked up. On networks that block UDP or use strict symmetric NAT on both ends, no connection is possible and messages stay queued. The same Ed25519 key is used for WokiToki signatures and as the Noise static key (HyperDHT's own design); the protocols are domain-separated, but this is key reuse across protocols and is disclosed as such.
+What P2P mode exposes: your peer learns your IP address. DHT nodes see that your key is announced, and lookups reveal which keys are being looked up. With the DHT mailbox, the nodes storing it also see an opaque per-pair record key, when it changes, the IP addresses that write and read it, and the approximate size of pending mail. On networks that block UDP or use strict symmetric NAT on both ends, no connection is possible and messages stay queued. The same Ed25519 key is used for WokiToki signatures and as the Noise static key (HyperDHT's own design); the protocols are domain-separated, but this is key reuse across protocols and is disclosed as such.
 
 ## Known gaps
 

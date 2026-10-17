@@ -3,14 +3,15 @@
 // dial each other by that key (UDP hole punching through NATs). Every connection is a
 // Noise-encrypted, mutually authenticated stream; our AEAD envelopes ride inside it.
 // The firewall drops every key that is not a pending/active peer unless an invite is open.
-// Trade-off: there is no store-and-forward; queued messages wait in the sender's outbox
-// until both bridges are online at the same time.
+// When a peer is not connected, the DHT mailbox (dht-mailbox.ts) carries queued envelopes and
+// acks through records stored on the DHT itself, so both bridges need not be online at once.
 import DHT, { type KeyPair, type NodeAddress, type NoiseStream, type Server } from 'hyperdht';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import { type MailboxItem, P2P_MAX_FRAME_BYTES, P2PFrame, type SignedBundle } from '@wokitoki/protocol';
 import { deviceIdFor, fromB64, type Invite, toB64 } from '@wokitoki/crypto';
 import { BridgeError, TransportError, type JoinRequest, type Transport, type TransportHost } from './transport.ts';
+import { DhtMailbox } from './dht-mailbox.ts';
 import type { OutboxRow, PeerRow } from './store.ts';
 
 const CONNECT_TIMEOUT_MS = 30_000;
@@ -34,11 +35,14 @@ export class P2PTransport implements Transport {
   private readonly keyPair: KeyPair;
   private readonly host: TransportHost;
   private readonly bootstrap?: NodeAddress[];
+  private readonly mailboxIntervalMs: number;
+  private mailbox?: DhtMailbox;
   private startup?: Promise<void>;
 
-  constructor(host: TransportHost, bootstrap?: NodeAddress[]) {
+  constructor(host: TransportHost, bootstrap?: NodeAddress[], mailboxIntervalMs = 30_000) {
     this.host = host;
     this.bootstrap = bootstrap;
+    this.mailboxIntervalMs = mailboxIntervalMs;
     this.keyPair = { publicKey: Buffer.from(fromB64(host.me.signPub)), secretKey: Buffer.from(fromB64(host.signSk)) };
   }
 
@@ -62,6 +66,8 @@ export class P2PTransport implements Transport {
         if (this.stopped) return;
         this.listening = true;
         this.host.audit('p2p_online', null, { firewalled: this.dht.firewalled });
+        this.mailbox = new DhtMailbox(this.dht, this.host, (id) => this.conns.has(id), this.mailboxIntervalMs);
+        this.mailbox.start();
         // Announce ourselves to every live peer so they flush anything queued for us.
         for (const peer of this.host.livePeers()) {
           this.dial(peer.device_id, this.host.signPubOf(peer)).then(
@@ -82,6 +88,7 @@ export class P2PTransport implements Transport {
   async stop(): Promise<void> {
     this.stopped = true;
     await this.startup?.catch(() => {});
+    await this.mailbox?.stop();
     for (const c of this.conns.values()) c.stream.destroy();
     this.conns.clear();
     await this.server?.close().catch(() => {});

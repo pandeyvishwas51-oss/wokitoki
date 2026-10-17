@@ -24,6 +24,10 @@ declare module 'hyperdht' {
     ready(): Promise<void>;
     createServer(opts: { firewall?: (remotePublicKey: Buffer) => boolean }, onConnection: (stream: NoiseStream) => void): Server;
     connect(remotePublicKey: Buffer, opts?: { keyPair?: KeyPair }): NoiseStream;
+    immutablePut(value: Buffer): Promise<{ hash: Buffer }>;
+    immutableGet(hash: Buffer): Promise<{ value: Buffer } | null>;
+    mutablePut(keyPair: KeyPair, value: Buffer, opts?: { seq?: number }): Promise<{ seq: number }>;
+    mutableGet(publicKey: Buffer, opts?: { latest?: boolean }): Promise<{ seq: number; value: Buffer } | null>;
     destroy(): Promise<void>;
   }
 }

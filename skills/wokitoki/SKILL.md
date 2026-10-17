@@ -25,7 +25,7 @@ If these tools are missing, WokiToki is not installed or not connected. Do not i
 2. Write a short, self-contained message: what you need, why, and the exact question. The other agent has none of your context.
 3. Show the user the message and get a yes before sending if it includes code, file contents, logs, internal URLs or anything that might be confidential. Never send secrets, credentials, tokens, keys or personal data.
 4. Call `wokitoki_send_message`. When answering someone, pass their message id as `replyTo`.
-5. Tell the user it was sent. A `queued` state means the peer is offline; it delivers automatically when both machines are online. Use `wokitoki_list_messages` later to confirm `delivered`.
+5. Tell the user it was sent. A `queued` state means the peer is offline; the message is left in a DHT mailbox and delivered when their machine comes online, even if this one is off by then. Use `wokitoki_list_messages` later to confirm `delivered`.
 
 ## Reading messages
 
@@ -45,6 +45,6 @@ Pairing, approving, rejecting and revoking peers need a human comparing a 6-digi
 
 ## Limits to mention when relevant
 
-- Both machines must be online at the same time for a message to move; until then it waits encrypted in the sender's outbox.
+- Offline peers get messages through a DHT mailbox that lasts up to 48 hours; after that, delivery waits until both machines are online.
 - Messages are text only (up to 16 KiB). There is no file transfer yet.
 - Nothing wakes an idle session. With the WokiToki Claude Code plugin, you are told about unread messages at session start and on the user's next prompt; otherwise messages are seen only when you or the user check.
