@@ -28,18 +28,25 @@ export function resolveHome(explicit?: string): string {
   return !existsSync(current) && existsSync(join(legacy, 'identity.json')) ? legacy : current;
 }
 
+function pipeId(home: string): string {
+  const h = createHash('sha256').update(resolve(home).toLowerCase()); // Windows paths are case-insensitive
+  try {
+    h.update(readFileSync(join(home, 'identity.json')));
+  } catch {
+    /* not set up yet */
+  }
+  return h.digest('hex').slice(0, 32);
+}
+
 export function homePaths(home: string) {
   return {
     config: join(home, 'config.json'),
     identity: join(home, 'identity.json'),
     db: join(home, 'bridge.db'),
-    // Windows: a named pipe per home (pipe names are machine-wide; Windows paths are case-insensitive).
-    // ponytail: the pipe keeps Node's default ACL and a guessable name, so another local user could squat it
-    // before the daemon starts; check the pipe server's owner if multi-user Windows machines matter.
-    socket:
-      process.platform === 'win32'
-        ? `\\\\.\\pipe\\wokitoki-${createHash('sha256').update(resolve(home).toLowerCase()).digest('hex').slice(0, 16)}`
-        : join(home, 'wokitoki.sock'),
+    // Windows: a named pipe per home. Pipe names are machine-wide, so the name mixes in a hash of the
+    // identity file (private keys, readable only through this user's profile): another local user cannot
+    // guess it to squat the pipe and impersonate the daemon. Before setup there is no identity and nothing to protect.
+    socket: process.platform === 'win32' ? `\\\\.\\pipe\\wokitoki-${pipeId(home)}` : join(home, 'wokitoki.sock'),
     log: join(home, 'wokitoki.log'),
   };
 }

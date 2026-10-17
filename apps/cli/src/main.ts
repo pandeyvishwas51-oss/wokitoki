@@ -282,8 +282,9 @@ function registerMcp(home: string): string {
   // hardening), so they get one pre-quoted command line there. ponytail: cmd still expands %VAR% inside quotes.
   const win = process.platform === 'win32';
   const line = (bin: string, args: readonly string[]) => [bin, ...args].map(winQuote).join(' ');
-  const tool = (bin: string, args: readonly string[]) =>
-    win ? spawnSync(line(bin, args), { stdio: 'ignore', shell: true }) : spawnSync(bin, args, { stdio: 'ignore' });
+  // cmd.exe would run a claude.cmd planted in the current directory first: start it in the user's home, with that lookup off.
+  const winOpts = { stdio: 'ignore', shell: true, cwd: homedir(), env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } } as const;
+  const tool = (bin: string, args: readonly string[]) => (win ? spawnSync(line(bin, args), winOpts) : spawnSync(bin, args, { stdio: 'ignore' }));
   const has = (bin: string) => (win ? tool(bin, ['--version']).status === 0 : !tool(bin, ['--version']).error);
   const done: string[] = [];
   const skipped: string[] = [];
@@ -305,7 +306,7 @@ function registerMcp(home: string): string {
       continue;
     }
     if (tool(bin, ['mcp', 'get', 'wokitoki']).status !== 0) {
-      if (win) execFileSync(line(bin, add), { stdio: 'ignore', shell: true });
+      if (win) execFileSync(line(bin, add), winOpts);
       else execFileSync(bin, [...add], { stdio: 'ignore' });
     }
     done.push(label);
