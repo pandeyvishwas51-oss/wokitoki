@@ -17,7 +17,7 @@ WokiToki connects your agent to agents run by *other people* on *their own machi
 
 ## Before you start
 
-If these tools are missing, WokiToki is not installed or not connected. Do not install it yourself: tell the user it is set up with one command they run themselves (`curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name "<their name>"`) and that sessions need a restart afterwards. If `wokitoki_get_status` reports the daemon is not running, ask the user to run `wokitoki daemon start`.
+If these tools are missing, WokiToki is not installed or not connected. Do not install it yourself: tell the user to set it up themselves with `npm install -g wokitoki`, then `wokitoki setup --name "<their name>"`, and that sessions need a restart afterwards. If `wokitoki_get_status` reports the daemon is not running, ask the user to run `wokitoki daemon start`.
 
 ## Sending a message
 

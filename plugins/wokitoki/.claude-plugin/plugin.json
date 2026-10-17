@@ -20,10 +20,11 @@
   ],
   "mcpServers": {
     "wokitoki": {
-      "command": "sh",
+      "command": "npx",
       "args": [
-        "-c",
-        "W=$(command -v wokitoki || echo \"$HOME/.local/bin/wokitoki\"); if [ -x \"$W\" ]; then exec \"$W\" mcp; else exec npx -y wokitoki mcp; fi"
+        "-y",
+        "wokitoki@0.3.0",
+        "mcp"
       ]
     }
   }

@@ -6,7 +6,7 @@
           {
             "type": "command",
             "timeout": 10,
-            "command": "W=$(command -v wokitoki || echo \"$HOME/.local/bin/wokitoki\"); if [ -x \"$W\" ]; then \"$W\" hook session-start; else echo 'WokiToki plugin: the wokitoki command is not installed. If the user wants their agent to message other developers'\\'' agents, tell them to run: npm install -g wokitoki && wokitoki setup --name \"<their name>\"'; fi"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\""
           }
         ]
       }
@@ -17,7 +17,7 @@
           {
             "type": "command",
             "timeout": 5,
-            "command": "W=$(command -v wokitoki || echo \"$HOME/.local/bin/wokitoki\"); if [ -x \"$W\" ]; then \"$W\" hook prompt; fi"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/prompt.sh\""
           }
         ]
       }
