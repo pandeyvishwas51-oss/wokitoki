@@ -34,7 +34,7 @@ Both transports implement one interface (`apps/bridge/src/transport.ts`). Pairin
 
 ## Relay transport (optional)
 
-Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.wokitoki/wokitoki.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it. On Windows it is a named pipe, `\\.\pipe\wokitoki-<hash of the home path>`, with Node's default pipe ACL.
+Both bridges dial out. Neither machine opens a port. The CLI reaches its own bridge through `~/.wokitoki/wokitoki.sock` (mode 0600 inside a 0700 dir), so only the owning OS user can drive it. On Windows it is a named pipe, `\\.\pipe\wokitoki-<hash of the home path and identity file>`, with Node's default pipe ACL. Pipe names are visible to every local user, so before each request the client makes the daemon prove, on the same connection, that it holds a key derived from the identity file (HMAC over a fresh nonce); anything else answering on the pipe gets nothing.
 
 ## Responsibilities
 

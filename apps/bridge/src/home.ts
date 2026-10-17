@@ -28,14 +28,26 @@ export function resolveHome(explicit?: string): string {
   return !existsSync(current) && existsSync(join(legacy, 'identity.json')) ? legacy : current;
 }
 
-function pipeId(home: string): string {
+/**
+ * Windows only: pipe name -> per-home key that the daemon must prove it holds before a client sends anything
+ * (control.ts). Any local user can list pipe names and could grab ours while the daemon is down; only this user
+ * can read the identity file the key comes from. Filled by homePaths, which every caller uses to get the pipe name.
+ */
+export const pipeKeys = new Map<string, Buffer>();
+
+function pipeName(home: string): string {
   const h = createHash('sha256').update(resolve(home).toLowerCase()); // Windows paths are case-insensitive
+  let key: Buffer | undefined;
   try {
-    h.update(readFileSync(join(home, 'identity.json')));
+    const id = readFileSync(join(home, 'identity.json'));
+    h.update(id);
+    key = createHash('sha256').update('wokitoki-control-v1\0').update(id).digest();
   } catch {
-    /* not set up yet */
+    /* not set up yet: no daemon can run, nothing to protect */
   }
-  return h.digest('hex').slice(0, 32);
+  const name = `\\\\.\\pipe\\wokitoki-${h.digest('hex').slice(0, 32)}`;
+  if (key) pipeKeys.set(name, key);
+  return name;
 }
 
 export function homePaths(home: string) {
@@ -43,10 +55,8 @@ export function homePaths(home: string) {
     config: join(home, 'config.json'),
     identity: join(home, 'identity.json'),
     db: join(home, 'bridge.db'),
-    // Windows: a named pipe per home. Pipe names are machine-wide, so the name mixes in a hash of the
-    // identity file (private keys, readable only through this user's profile): another local user cannot
-    // guess it to squat the pipe and impersonate the daemon. Before setup there is no identity and nothing to protect.
-    socket: process.platform === 'win32' ? `\\\\.\\pipe\\wokitoki-${pipeId(home)}` : join(home, 'wokitoki.sock'),
+    // Windows: a named pipe per home; the daemon authenticates itself on it (pipeKeys).
+    socket: process.platform === 'win32' ? pipeName(home) : join(home, 'wokitoki.sock'),
     log: join(home, 'wokitoki.log'),
   };
 }

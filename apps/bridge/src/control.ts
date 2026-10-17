@@ -1,11 +1,12 @@
 // Local control API for the CLI (and later MCP/console): HTTP over a Unix socket inside
 // the 0700 WokiToki home (a named pipe on Windows). No TCP port is opened; filesystem permissions are the auth.
-import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Agent, createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { z } from 'zod';
 import { Decision } from '@wokitoki/protocol';
 import { Bridge, BridgeError, type BridgeOptions } from './bridge.ts';
-import { homePaths } from './home.ts';
+import { homePaths, pipeKeys } from './home.ts';
 
 const MAX_BODY = 64 * 1024;
 const PeerState = z.enum(['pending', 'active', 'rejected', 'revoked']);
@@ -58,6 +59,9 @@ export function startControlServer(bridge: Bridge, socketPath: string, onShutdow
     },
   };
 
+  const key = pipeKeys.get(socketPath);
+  if (key) routes['GET /hello'] = (_b, q) => ({ proof: proof(key, q.get('n') ?? '') });
+
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     void (async () => {
       const url = new URL(req.url ?? '/', 'http://wokitokid');
@@ -87,9 +91,30 @@ export function startControlServer(bridge: Bridge, socketPath: string, onShutdow
 export class DaemonUnavailable extends Error {}
 export class DaemonAlreadyRunning extends Error {}
 
-export function callDaemon<T = unknown>(socketPath: string, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+const proof = (key: Buffer, nonce: string) => createHmac('sha256', key).update(`wokitoki-hello\0${nonce}`).digest('hex');
+
+export async function callDaemon<T = unknown>(socketPath: string, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const key = pipeKeys.get(socketPath);
+  if (!key) return send<T>(socketPath, method, path, body);
+  // Windows pipe: before sending anything, the daemon proves on this same connection that it holds the key.
+  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+  try {
+    const nonce = randomBytes(16).toString('hex');
+    const hello = await send<{ proof?: unknown }>(socketPath, 'GET', `/hello?n=${nonce}`, undefined, agent);
+    const want = Buffer.from(proof(key, nonce), 'hex');
+    const got = typeof hello.proof === 'string' ? Buffer.from(hello.proof, 'hex') : Buffer.alloc(0);
+    if (got.length !== want.length || !timingSafeEqual(got, want)) {
+      throw new BridgeError(502, 'daemon_impostor', `the process answering on ${socketPath} is not your wokitoki daemon; nothing was sent`);
+    }
+    return await send<T>(socketPath, method, path, body, agent, true);
+  } finally {
+    agent.destroy();
+  }
+}
+
+function send<T>(socketPath: string, method: 'GET' | 'POST', path: string, body?: unknown, agent?: Agent, sameConnection = false): Promise<T> {
   return new Promise((resolve, reject) => {
-    const req = request({ socketPath, method, path, headers: { 'content-type': 'application/json' } }, (res) => {
+    const req = request({ socketPath, method, path, agent, headers: { 'content-type': 'application/json' } }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));
       res.on('end', () => {
@@ -109,7 +134,14 @@ export function callDaemon<T = unknown>(socketPath: string, method: 'GET' | 'POS
         reject(new DaemonUnavailable('wokitoki daemon is not running (start it with `wokitoki daemon start`)'));
       } else reject(e);
     });
-    req.end(body === undefined ? undefined : JSON.stringify(body));
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+    if (!sameConnection) req.end(payload);
+    else
+      req.once('socket', () => {
+        // Only on the connection the daemon just authenticated; a fresh one could reach someone else.
+        if (req.reusedSocket) req.end(payload);
+        else req.destroy(new BridgeError(502, 'daemon_connection_changed', 'connection to the daemon changed after it authenticated; retry'));
+      });
   });
 }
 

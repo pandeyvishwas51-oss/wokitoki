@@ -9,7 +9,9 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { buildRelay } from '@wokitoki/relay';
 import { Bridge, BridgeError } from '@wokitoki/bridge';
-import { initHome, loadHome } from '@wokitoki/bridge/home';
+import { initHome, loadHome, pipeKeys } from '@wokitoki/bridge/home';
+import { callDaemon, startControlServer } from '@wokitoki/bridge/control';
+import { createServer } from 'node:http';
 import {
   fingerprint,
   generateIdentity,
@@ -379,4 +381,27 @@ test('bridge refuses a world-readable identity file', { skip: process.platform =
   initHome(home, { name: 'Loose', relayUrl });
   chmodSync(join(home, 'identity.json'), 0o644);
   assert.throws(() => loadHome(home), /permissions too open/);
+});
+
+// Windows named pipes can be squatted by another local user; the client makes the daemon prove it holds the
+// per-home key before sending anything. The same code runs here over a Unix socket with a registered key.
+test('control channel: an impostor on the pipe gets nothing; the real daemon passes the handshake', async () => {
+  const key = Buffer.alloc(32, 7);
+  const fake = join(dir, 'fake.sock');
+  pipeKeys.set(fake, key);
+  const seen: string[] = [];
+  const impostor = createServer((req, res) => {
+    seen.push(`${req.method} ${req.url}`);
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ proof: '00'.repeat(32) }));
+  });
+  await new Promise<void>((r) => impostor.listen(fake, r));
+  await assert.rejects(callDaemon(fake, 'POST', '/messages', { to: 'Bob', text: 'secret' }), (e: BridgeError) => e.code === 'daemon_impostor');
+  assert.deepEqual(seen.map((s) => s.split('?')[0]), ['GET /hello'], 'the message never reached the impostor');
+  await new Promise((r) => impostor.close(r));
+
+  const real = join(dir, 'real.sock');
+  pipeKeys.set(real, key);
+  const server = await startControlServer({} as never, real, () => {});
+  await assert.rejects(callDaemon(real, 'GET', '/nope'), (e: BridgeError) => e.code === 'not_found', 'handshake passed, request answered');
+  await new Promise((r) => server.close(r));
 });

@@ -32,7 +32,7 @@ Device private keys · message plaintext · pairing integrity (who is paired wit
 | Session token theft | token valid 24 h, stored hashed at relay, never in URLs or logs; an attacker could only act as that device toward its existing pairs and still cannot decrypt | design (rotation planned) |
 | Terminal escape injection via message text | CLI escapes control/format characters; names reject them at schema level | protocol test (bidi name) |
 | Oversized or malformed input | strict Zod schemas, body/text/ciphertext caps, mailbox cap 1000 → 429 | protocol + security tests |
-| Local key theft by other OS users | 0700 home, 0600 key/DB/socket, daemon umask 077; refuses keys readable by group or others. Windows: the user profile's ACL and a named pipe with Node's default ACL instead (no mode check; another local user could squat the pipe name) | security test (not on Windows) |
+| Local key theft by other OS users | 0700 home, 0600 key/DB/socket, daemon umask 077; refuses keys readable by group or others. Windows: the user profile's ACL and a named pipe with Node's default ACL instead (no mode check). Another local user could grab the pipe name while the daemon is down, but the client sends nothing until the daemon proves it holds a key derived from the identity file | security tests (handshake test runs on every OS) |
 | Prompt injection via messages | WokiToki never runs or forwards message content; no execution path exists in M1 | by construction |
 
 ## Peer-to-peer mode (default)
