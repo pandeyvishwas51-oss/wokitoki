@@ -16,7 +16,8 @@ test('plugin pins the CLI version everywhere it runs wokitoki', () => {
   const { hooks } = json('plugins/wokitoki/hooks/hooks.json');
   for (const [event, arg] of [['SessionStart', 'session-start'], ['UserPromptSubmit', 'prompt']] as const) {
     const h = hooks[event][0].hooks[0];
-    assert.deepEqual([h.command, ...h.args], ['npx', '-y', pkg, 'hook', arg], event);
+    // --prefer-offline: use the cached package without a registry round trip on every prompt.
+    assert.deepEqual([h.command, ...h.args], ['npx', '--prefer-offline', '-y', pkg, 'hook', arg], event);
   }
 
   assert.equal(json('plugins/wokitoki/package.json').dependencies.wokitoki, version);
