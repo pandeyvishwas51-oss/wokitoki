@@ -17,6 +17,22 @@ Per-capability status is in [docs/implementation-matrix.json](docs/implementatio
 | `pnpm licenses list --prod` | MIT 53, ISC 8, BSD-3-Clause 3: all Apache-2.0 compatible |
 | Manual CLI smoke run: 2 homes, relay, `daemon start`, pair, message | worked; output in the M1 report |
 
+## WokiToki rename, site and launch (2026-10-16/17)
+
+| Check | Result |
+|---|---|
+| Rename AgentMesh -> WokiToki (command, MCP tools, daemon, home, env) with crypto labels and wire content type unchanged | `pnpm test` **57 / 57**. One rename bug was found and fixed: the internal control-socket URL base became `http://wokitoki daemon` (with a space). |
+| Live install migration on this Mac | same device id and fingerprint; launchd `dev.wokitoki.daemon` running; Claude Code `wokitoki` MCP `✔ Connected`; Codex entry enabled; `agentmesh` alias works |
+| GitHub repo rename `agentmesh` -> `wokitoki`, 20 topics, homepage | done; old URLs redirect |
+| CI + Pages after rename | CI success (ubuntu, macos); Pages deploy success; site HTTP 200; `/llms.txt` served |
+| Site preview (Chrome, 1366px and mobile) | no horizontal overflow on mobile; grid overflow and duplicate heading fixed after screenshot review |
+| Animated README hero (`assets/hero.svg`) | verified in Chrome: bubbles pop, signal dots travel, lock pulses, reduced-motion fallback present |
+| Demo video (`video/`, Remotion 4.0.532) | 55.8 s, 1080x1080 H.264 + AAC, 5.8 MB; loudness normalized to **-14.1 LUFS**, peak -1.4 dBFS; narration about 16.6 dB above ducked music |
+| GitHub release v0.2.0 | published with video, banner and square card |
+| LinkedIn launch post (via Claude in Chrome, text approved by the owner) | posted with video and custom thumbnail: https://www.linkedin.com/feed/update/urn:li:activity:7516922649999060992/ |
+
+Not done: the GitHub social preview image. GitHub has no API for it, and Chrome is signed into a different GitHub account. Upload `assets/banner.png` manually under Settings > Social preview.
+
 ## Serverless P2P mode (M2.5), verified 2026-10-16
 
 | Check | Result |
