@@ -239,7 +239,7 @@ d.command('stop')
       console.log('wokitoki daemon stopped');
     }),
   );
-d.command('status').description('show daemon and relay connection status').action(showStatus);
+d.command('status').description('show daemon and network connection status').action(showStatus);
 d.command('install')
   .description('start the daemon automatically at login (launchd on macOS, systemd --user on Linux)')
   .action(
@@ -266,7 +266,7 @@ async function enableAutostart(): Promise<string> {
   for (let i = 0; i < 100 && !(await callDaemon(socket, 'GET', '/status').then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
   return path;
 }
-program.command('status').description('show daemon and relay connection status').action(showStatus);
+program.command('status').description('show daemon and network connection status').action(showStatus);
 
 /** Pairing needs a running, connected bridge; start it on demand (P2P bootstrap can take a few seconds). */
 async function ensureDaemon(): Promise<void> {

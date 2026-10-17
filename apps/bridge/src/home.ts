@@ -51,7 +51,7 @@ export function initHome(home: string, config: Config): Identity {
 
 export function loadHome(home: string): { config: Config; identity: Identity } {
   const p = homePaths(home);
-  if (!existsSync(p.identity)) throw new Error(`not initialized: run \`wokitoki init\` (home: ${home})`);
+  if (!existsSync(p.identity)) throw new Error(`not set up: run \`wokitoki setup --name "<your name>"\` (home: ${home})`);
   // Fail closed like ssh: refuse a private key readable by group/others.
   if (process.platform !== 'win32' && (statSync(p.identity).mode & 0o077) !== 0) {
     throw new Error(`refusing to use ${p.identity}: permissions too open (run: chmod 600 ${p.identity})`);

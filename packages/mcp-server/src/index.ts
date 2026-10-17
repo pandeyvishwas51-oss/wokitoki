@@ -53,7 +53,7 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
     'wokitoki_get_status',
     {
       title: 'WokiToki status',
-      description: 'Show this WokiToki identity, relay connection state, pending outbox size and peer counts.',
+      description: 'Show this WokiToki identity, network connection state (peer-to-peer or relay), pending outbox size and peer counts.',
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => guard(async () => ok(await daemon('GET', '/status'))),
