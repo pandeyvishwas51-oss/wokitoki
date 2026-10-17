@@ -137,11 +137,21 @@ export class RelayTransport implements Transport {
       this.ws = ws;
       let ready = false;
       let watchdog: NodeJS.Timeout | undefined;
-      // Relay pings every 15s; silence means a dead path (sleep, NAT timeout).
+      const finish = () => {
+        clearTimeout(watchdog);
+        this.connected = false;
+        resolve(ready);
+      };
+      // Relay pings every 15s; silence means a dead path (sleep, NAT timeout). Armed from the start, so a
+      // connect attempt that hangs ends too; resolving here does not depend on a close event arriving.
       const kick = () => {
         clearTimeout(watchdog);
-        watchdog = setTimeout(() => ws.close(), 45_000);
+        watchdog = setTimeout(() => {
+          ws.close();
+          finish();
+        }, 45_000);
       };
+      kick();
       ws.onopen = () => {
         ws.send(JSON.stringify({ t: 'auth', token })); // token in first frame, never in the URL
         kick();
@@ -175,14 +185,14 @@ export class RelayTransport implements Transport {
         }
       };
       ws.onclose = (ev) => {
-        clearTimeout(watchdog);
         if (ready && !this.stopped) this.host.audit('relay_disconnected', null, { code: ev.code });
-        this.connected = false;
         if (ev.code === 4401) this.token = undefined;
-        resolve(ready);
+        finish();
       };
       ws.onerror = () => {
-        /* close event follows */
+        // Usually a close event follows, but Node 22's WebSocket can skip it when the connection attempt itself
+        // fails (relay down), which used to wedge this loop until restart. A failed attempt ends the round here.
+        if (ws.readyState !== WebSocket.OPEN) finish();
       };
     });
   }
