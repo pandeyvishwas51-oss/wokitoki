@@ -27,5 +27,8 @@
         "mcp"
       ]
     }
-  }
+  },
+  "privacyPolicyUrl": "https://github.com/pandeyvishwas51-oss/wokitoki/blob/main/PRIVACY.md",
+  "supportUrl": "https://github.com/pandeyvishwas51-oss/wokitoki/issues",
+  "termsOfServiceUrl": "https://github.com/pandeyvishwas51-oss/wokitoki/blob/main/LICENSE"
 }
