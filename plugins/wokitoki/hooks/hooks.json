@@ -5,8 +5,14 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 10,
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\""
+            "timeout": 60,
+            "command": "npx",
+            "args": [
+              "-y",
+              "wokitoki@0.3.1",
+              "hook",
+              "session-start"
+            ]
           }
         ]
       }
@@ -16,8 +22,14 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 5,
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/prompt.sh\""
+            "timeout": 15,
+            "command": "npx",
+            "args": [
+              "-y",
+              "wokitoki@0.3.1",
+              "hook",
+              "prompt"
+            ]
           }
         ]
       }

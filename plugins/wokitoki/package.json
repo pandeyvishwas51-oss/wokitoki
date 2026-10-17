@@ -1,0 +1,8 @@
+{
+  "name": "wokitoki-claude-plugin",
+  "private": true,
+  "description": "Lockfile anchor: the plugin runs exactly this wokitoki release through npx.",
+  "dependencies": {
+    "wokitoki": "0.3.1"
+  }
+}

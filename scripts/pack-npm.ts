@@ -2,6 +2,7 @@
 // Our TypeScript workspace code is bundled into one ESM file (Node refuses to strip types
 // inside node_modules); third-party dependencies stay external, pinned to the workspace versions.
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +53,7 @@ writeFileSync(
       keywords: ['claude-code', 'codex', 'mcp', 'mcp-server', 'model-context-protocol', 'ai-agents', 'agent-to-agent', 'peer-to-peer', 'p2p', 'end-to-end-encryption', 'hyperdht', 'cli'],
       type: 'module',
       bin: { wokitoki: 'dist/wokitoki.mjs' },
-      files: ['dist', 'skills', 'README.md', 'LICENSE'],
+      files: ['dist', 'skills', 'README.md', 'LICENSE', 'npm-shrinkwrap.json'],
       engines: { node: '>=22.18' },
       os: ['darwin', 'linux', 'win32'],
       dependencies: Object.fromEntries(Object.entries(pinned).sort()),
@@ -68,6 +69,10 @@ const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
   .replace(/\]\((?!https?:|#)([^)]+\.(?:png|svg|jpg|gif))\)/g, (_m, p) => `](${RAW}/${p})`)
   .replace(/\]\((?!https?:|#|mailto:)([^)]+)\)/g, (_m, p) => `](${REPO}/blob/main/${p})`);
 writeFileSync(join(OUT, 'README.md'), readme);
+// npm-shrinkwrap.json ships inside the package and, unlike package-lock.json, npm honours it on install,
+// so `npx wokitoki@<version>` (the Claude Code plugin's launcher) gets this exact dependency tree, hashes included.
+execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], { cwd: OUT, stdio: 'inherit' });
+execFileSync('npm', ['shrinkwrap', '--silent'], { cwd: OUT, stdio: 'inherit' });
 cpSync(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE'));
 cpSync(join(ROOT, 'server.json'), join(OUT, 'server.json')); // MCP registry manifest (mcp-publisher reads it here)
 cpSync(join(ROOT, 'plugins/wokitoki/skills'), join(OUT, 'skills'), { recursive: true });

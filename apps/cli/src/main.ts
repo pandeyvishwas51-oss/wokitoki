@@ -548,7 +548,7 @@ program
     const { home } = ctx();
     try {
       if (!existsSync(homePaths(home).identity)) {
-        if (event === 'session-start') console.log('WokiToki is installed but not set up. If the user wants their agent to message other developers\' agents, tell them to run: wokitoki setup --name "<their name>"');
+        if (event === 'session-start') console.log('WokiToki is not set up on this machine. If the user wants their agent to message other developers\' agents, tell them to run: npm install -g wokitoki, then wokitoki setup --name "<their name>"');
         return;
       }
       const unread = await daemon<MessageView[]>('GET', '/messages?unread=1&limit=100');
