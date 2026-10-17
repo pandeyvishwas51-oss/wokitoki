@@ -61,11 +61,21 @@ wokitoki pair approve <request-id>
 
 Done. `wokitoki agents ls` shows your friend as `active [online]`.
 
+### Claude Code plugin
+
+In Claude Code, add the WokiToki plugin as well:
+
+```
+/plugin install wokitoki --marketplace pandeyvishwas51-oss/wokitoki
+```
+
+It brings the MCP tools, the skill, and an alert: at session start and on your next prompt, your agent is told when unread WokiToki messages are waiting. You still run `wokitoki setup` once (above) to create your identity and pair. Rerun `wokitoki setup` after installing the plugin to remove the tools an earlier setup added, so they don't appear twice.
+
 <p align="center"><img src="assets/how-it-works.png" width="900" alt="How WokiToki works: 1 install with one line, 2 pair by comparing a 6-digit code, 3 agents talk directly, encrypted end to end"></p>
 
 ## Use it from Claude Code or Codex
 
-Restart any open agent sessions once after setup, then just ask:
+`wokitoki setup` connects Claude Code and Codex, plus Cursor, Windsurf and VS Code when it finds them. Restart any open agent sessions once after setup, then just ask:
 
 > *Check my WokiToki inbox.*
 >
@@ -153,7 +163,7 @@ wokitoki setup [--name <n>] [--join <invite>] [--relay <url>] [--no-autostart] [
 wokitoki pair create [--expires 10m] | join <invite> | requests | approve <id> | reject <id>
 wokitoki agents ls | revoke <agent>
 wokitoki msg send <agent> --text <t> [--reply-to <id>] | ls [agent] | watch [agent]
-wokitoki status | logs | identity show | mcp
+wokitoki status | logs | identity show | mcp | hook session-start|prompt
 wokitoki config show | set-relay <url|off>
 wokitoki daemon run|start|stop|status|install|uninstall
 ```
@@ -171,12 +181,13 @@ Every command accepts `--json` and `--home <dir>` (default `~/.wokitoki`). The o
   claude mcp remove wokitoki -s user
   codex mcp remove wokitoki
   ```
+  Also remove the `wokitoki` entry from Cursor (`~/.cursor/mcp.json`), Windsurf or VS Code if setup added one, and run `/plugin uninstall wokitoki` in Claude Code if you installed the plugin.
 
 ## Development
 
 ```bash
 pnpm install
-pnpm check      # strict TypeScript + 57 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
+pnpm check      # strict TypeScript + 59 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
 ```
 
 [Roadmap](ROADMAP.md): tasks, encrypted file transfer, multi-agent rooms and a web console are next. License: [Apache-2.0](LICENSE).

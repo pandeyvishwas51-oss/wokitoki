@@ -42,6 +42,16 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
 | `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
+## 0.3.0: Claude Code plugin, unread alerts, more editors (2026-10-17)
+
+| Check | Result |
+|---|---|
+| `pnpm check` | **59 / 59** (new: hook announces unread once by sender name and never the text; setup connects Cursor and VS Code, keeps existing VS Code servers, leaves an unparseable Windsurf file untouched) |
+| `claude plugin validate .` | passed, no warnings |
+| Plugin installed into a throwaway `CLAUDE_CONFIG_DIR` from this checkout | `wokitoki@wokitoki` 0.3.0 installed; `claude mcp list` shows `plugin:wokitoki:wokitoki ✔ Connected` |
+| Hook shell commands with no `wokitoki` on PATH | SessionStart prints the npm install hint; UserPromptSubmit prints nothing; the MCP command falls back to `npx -y wokitoki mcp` |
+| CI | Node 22.18 (the engines floor) added next to Node 24 on Ubuntu and macOS |
+
 ## Serverless P2P mode (M2.5), verified 2026-10-16
 
 | Check | Result |

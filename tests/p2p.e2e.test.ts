@@ -4,9 +4,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import createTestnet from 'hyperdht/testnet.js';
 import type { MessageView, PeerView } from '@wokitoki/bridge';
 
@@ -14,18 +14,22 @@ const CLI = join(resolve(import.meta.dirname, '..'), 'apps/cli/bin/wokitoki.js')
 const dir = mkdtempSync(join(tmpdir(), 'am-p2pe2e-'));
 const A = join(dir, 'alice');
 const B = join(dir, 'bob');
+const C = join(dir, 'carol');
 const testnet = await createTestnet(3);
 const env = { ...process.env, WOKITOKI_DHT_BOOTSTRAP: testnet.bootstrap.map((n) => `${n.host}:${n.port}`).join(',') };
 
 after(async () => {
-  for (const h of [A, B]) await cli(h, 'daemon', 'stop');
+  for (const h of [A, B, C]) await cli(h, 'daemon', 'stop');
   await testnet.destroy();
   rmSync(dir, { recursive: true, force: true });
 });
 
 function cli(home: string, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  return cliEnv(env, home, ...args);
+}
+function cliEnv(e: NodeJS.ProcessEnv, home: string, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((res) => {
-    execFile(process.execPath, [CLI, '--home', home, ...args], { env, timeout: 60_000 }, (err, stdout, stderr) => {
+    execFile(process.execPath, [CLI, '--home', home, ...args], { env: e, timeout: 60_000 }, (err, stdout, stderr) => {
       res({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr });
     });
   });
@@ -87,6 +91,41 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
     const r = await json<MessageView>(B, 'msg', 'send', 'Alice', '--text', 'p2p reply', '--reply-to', m.id);
     await waitFor('alice receives reply', async () => (await msgs(A)).some((x) => x.id === r.id));
     assert.equal((await peers(A))[0]?.online, true);
+  });
+
+  await t.test('Claude Code hook announces unread messages once, by sender name, never their text', async () => {
+    const start = await cli(B, 'hook', 'session-start');
+    assert.equal(start.code, 0);
+    assert.match(start.stdout, /WokiToki: 1 unread message from "Alice"\. .*wokitoki_read_inbox/);
+    assert.doesNotMatch(start.stdout, /p2p hello/);
+    assert.equal((await cli(B, 'hook', 'prompt')).stdout, '', 'already announced');
+    const m = await json<MessageView>(A, 'msg', 'send', 'Bob', '--text', 'second one');
+    await waitFor('bob receives', async () => (await msgs(B)).some((x) => x.id === m.id));
+    assert.match((await cli(B, 'hook', 'prompt')).stdout, /WokiToki: 1 unread message from "Alice"/, 'only the new one');
+    const fresh = await cli(join(dir, 'nobody'), 'hook', 'session-start');
+    assert.equal(fresh.code, 0);
+    assert.match(fresh.stdout, /not set up/);
+  });
+
+  await t.test('setup connects the editors it finds and never overwrites a config it cannot parse', async () => {
+    const H = join(dir, 'fakehome');
+    const vsc = join(H, process.platform === 'darwin' ? 'Library/Application Support/Code/User' : '.config/Code/User');
+    for (const d of [join(H, '.cursor'), join(H, '.codeium/windsurf'), vsc]) mkdirSync(d, { recursive: true });
+    writeFileSync(join(vsc, 'mcp.json'), JSON.stringify({ servers: { other: { type: 'stdio', command: 'x' } }, inputs: [] }));
+    const jsonc = '{\n  // mine\n  "mcpServers": {}\n}\n';
+    writeFileSync(join(H, '.codeium/windsurf/mcp_config.json'), jsonc);
+    // No claude/codex on PATH, so only the JSON-file editors under the fake HOME are touched.
+    const r = await cliEnv({ ...env, HOME: H, PATH: dirname(process.execPath) }, C, 'setup', '--name', 'Carol', '--no-autostart');
+    assert.equal(r.code, 0, `${r.stderr}\n${r.stdout}`);
+    assert.match(r.stdout, /added to Cursor, VS Code/);
+    assert.match(r.stdout, /could not update Windsurf/);
+    const cursor = JSON.parse(readFileSync(join(H, '.cursor/mcp.json'), 'utf8'));
+    assert.deepEqual(cursor.mcpServers.wokitoki.args.slice(-3), ['--home', C, 'mcp']);
+    const code = JSON.parse(readFileSync(join(vsc, 'mcp.json'), 'utf8'));
+    assert.equal(code.servers.other.command, 'x', 'existing servers kept');
+    assert.equal(code.servers.wokitoki.type, 'stdio');
+    assert.deepEqual(code.inputs, []);
+    assert.equal(readFileSync(join(H, '.codeium/windsurf/mcp_config.json'), 'utf8'), jsonc, 'unparseable file untouched');
   });
 
   await t.test('peer offline: message waits in the outbox, flows when the peer daemon is back', async () => {

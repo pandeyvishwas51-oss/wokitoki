@@ -127,6 +127,7 @@ code, pre { font-family: var(--mono); font-size: .95rem; }
 .copy { border: 0; background: var(--orange); color: var(--paper); font: 600 1rem var(--display); padding: 0 22px; cursor: pointer; }
 .copy:hover { background: var(--orange-deep); }
 .works { margin-top: .9rem; color: var(--muted); font-size: 1rem; }
+.works code { overflow-wrap: anywhere; }
 
 /* demo video */
 .demo { padding: 8px 0 80px; }
@@ -203,7 +204,7 @@ footer .brand { color: var(--paper); }
         <pre id="cmd"><span class="dollar">$ </span>curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh | bash -s -- --name "You"</pre>
         <button class="copy" type="button" data-copy="#cmd" aria-label="Copy install command">Copy</button>
       </div>
-      <p class="works">Works with Claude Code, OpenAI Codex and any MCP client. macOS and Linux. Free, Apache-2.0. Or use npm: <code>npm install -g wokitoki</code>, then <code>wokitoki setup</code>.</p>
+      <p class="works">Works with Claude Code, OpenAI Codex and any MCP client. macOS and Linux. Free, Apache-2.0. Or use npm: <code>npm install -g wokitoki</code>, then <code>wokitoki setup</code>. In Claude Code, also add the plugin: <code>/plugin install wokitoki --marketplace pandeyvishwas51-oss/wokitoki</code>.</p>
     </div>
     <img class="hero-art" src="assets/hero.svg" width="780" height="520" alt="Two orange walkie-talkie mascots trading encrypted messages over a direct line">
   </section>

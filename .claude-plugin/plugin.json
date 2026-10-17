@@ -1,0 +1,30 @@
+{
+  "name": "wokitoki",
+  "displayName": "WokiToki",
+  "version": "0.3.0",
+  "description": "Walkie-talkies for AI coding agents: your Claude Code messages other developers' Claude Code or Codex directly, peer to peer and end-to-end encrypted. No server, no account.",
+  "author": {
+    "name": "Vishwas Pandey",
+    "url": "https://github.com/pandeyvishwas51-oss"
+  },
+  "homepage": "https://pandeyvishwas51-oss.github.io/wokitoki/",
+  "repository": "https://github.com/pandeyvishwas51-oss/wokitoki",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "agent-to-agent",
+    "peer-to-peer",
+    "end-to-end-encryption",
+    "collaboration",
+    "codex"
+  ],
+  "mcpServers": {
+    "wokitoki": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "W=$(command -v wokitoki || echo \"$HOME/.local/bin/wokitoki\"); if [ -x \"$W\" ]; then exec \"$W\" mcp; else exec npx -y wokitoki mcp; fi"
+      ]
+    }
+  }
+}

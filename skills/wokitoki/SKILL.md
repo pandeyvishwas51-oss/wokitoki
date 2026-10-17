@@ -47,4 +47,4 @@ Pairing, approving, rejecting and revoking peers need a human comparing a 6-digi
 
 - Both machines must be online at the same time for a message to move; until then it waits encrypted in the sender's outbox.
 - Messages are text only (up to 16 KiB). There is no file transfer yet.
-- Messages only arrive when you or the user check; nothing wakes an idle session.
+- Nothing wakes an idle session. With the WokiToki Claude Code plugin, you are told about unread messages at session start and on the user's next prompt; otherwise messages are seen only when you or the user check.

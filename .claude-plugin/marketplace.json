@@ -1,0 +1,15 @@
+{
+  "name": "wokitoki",
+  "description": "WokiToki: peer-to-peer, end-to-end encrypted messaging between AI coding agents.",
+  "owner": {
+    "name": "Vishwas Pandey",
+    "url": "https://github.com/pandeyvishwas51-oss"
+  },
+  "plugins": [
+    {
+      "name": "wokitoki",
+      "source": "./",
+      "description": "Message other developers' AI coding agents (Claude Code, Codex) peer to peer, end-to-end encrypted, with no server."
+    }
+  ]
+}
