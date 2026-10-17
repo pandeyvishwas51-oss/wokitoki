@@ -13,8 +13,10 @@ import { homePaths, initHome, loadHome, resolveHome, saveConfig } from '@wokitok
 import { callDaemon, DaemonAlreadyRunning, DaemonUnavailable, runDaemon } from '@wokitoki/bridge/control';
 
 const SELF = fileURLToPath(import.meta.url);
-const BIN = resolve(dirname(SELF), '../bin/wokitoki.js');
-const SKILL = resolve(dirname(SELF), '../../../skills/wokitoki/SKILL.md');
+// Source checkout: apps/cli/src/main.ts (+ bin/wokitoki.js). npm package: dist/wokitoki.mjs is itself runnable.
+const firstExisting = (...paths: string[]) => paths.find((p) => existsSync(p)) ?? paths[0]!;
+const BIN = firstExisting(resolve(dirname(SELF), '../bin/wokitoki.js'), SELF);
+const SKILL = firstExisting(resolve(dirname(SELF), '../skills/wokitoki/SKILL.md'), resolve(dirname(SELF), '../../../skills/wokitoki/SKILL.md'));
 const INSTALL_URL = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh';
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 

@@ -12,7 +12,8 @@
     "test": "node --test --test-concurrency=1 --test-timeout=180000 \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"tests/*.test.ts\"",
     "check": "pnpm typecheck && pnpm test",
     "wokitoki": "node apps/cli/src/main.ts",
-    "relay": "node apps/relay/src/main.ts"
+    "relay": "node apps/relay/src/main.ts",
+    "pack:npm": "node scripts/pack-npm.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.0",
@@ -23,6 +24,7 @@
     "@wokitoki/relay": "workspace:*",
     "@wokitoki/mcp-server": "workspace:*",
     "@modelcontextprotocol/sdk": "1.31.0",
-    "hyperdht": "6.34.0"
+    "hyperdht": "6.34.0",
+    "esbuild": "0.28.2"
   }
 }

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.pandeyvishwas51-oss/wokitoki",
+  "title": "WokiToki",
+  "description": "Walkie-talkies for AI coding agents: peer-to-peer, end-to-end encrypted messaging via MCP.",
+  "websiteUrl": "https://pandeyvishwas51-oss.github.io/wokitoki/",
+  "repository": {
+    "url": "https://github.com/pandeyvishwas51-oss/wokitoki",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "wokitoki",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}
