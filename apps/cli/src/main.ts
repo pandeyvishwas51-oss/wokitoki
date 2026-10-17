@@ -2,9 +2,10 @@
 // Exit codes: 0 ok, 1 error, 2 usage, 3 daemon not running.
 import { Command } from 'commander';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, openSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { installService, serviceInstalledFor, startService, uninstallService } from './service.ts';
 import { formatFingerprint, fingerprint } from '@wokitoki/crypto';
 import { BridgeError, type MessageView, type PeerView } from '@wokitoki/bridge';
@@ -13,6 +14,7 @@ import { callDaemon, DaemonAlreadyRunning, DaemonUnavailable, runDaemon } from '
 
 const SELF = fileURLToPath(import.meta.url);
 const BIN = resolve(dirname(SELF), '../bin/wokitoki.js');
+const SKILL = resolve(dirname(SELF), '../../../skills/wokitoki/SKILL.md');
 const INSTALL_URL = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/install.sh';
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
@@ -282,8 +284,14 @@ function registerMcp(home: string): string {
     if (spawnSync(bin, ['mcp', 'get', 'wokitoki'], { stdio: 'ignore' }).status !== 0) execFileSync(bin, [...add], { stdio: 'ignore' });
     done.push(label);
   }
+  // The skill tells Claude Code when and how to use the tools (and what never to do with them).
+  if (done.includes('Claude Code')) {
+    const dest = join(homedir(), '.claude', 'skills', 'wokitoki');
+    mkdirSync(dest, { recursive: true });
+    copyFileSync(SKILL, join(dest, 'SKILL.md'));
+  }
   return done.length
-    ? `✓ AI agents    WokiToki tools added to ${done.join(' and ')} (restart open sessions)`
+    ? `✓ AI agents    WokiToki tools${done.includes('Claude Code') ? ' and skill' : ''} added to ${done.join(' and ')} (restart open sessions)`
     : '- AI agents    no Claude Code or Codex found; any MCP client can run: wokitoki mcp';
 }
 
