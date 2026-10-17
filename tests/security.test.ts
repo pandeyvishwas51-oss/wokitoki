@@ -40,7 +40,7 @@ before(async () => {
 after(async () => {
   await Promise.all(bridges.map((b) => b.stop()));
   await relay.close();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
 });
 
 async function waitFor<T>(what: string, fn: () => T | undefined | null | false, timeoutMs = 10_000): Promise<T> {
@@ -373,7 +373,7 @@ test('re-pairing after revoke starts a new epoch; old-epoch envelopes are refuse
   assert.ok(!alice.bridge.listMessages().some((x) => x.text === 'from the old epoch'));
 });
 
-test('bridge refuses a world-readable identity file', async () => {
+test('bridge refuses a world-readable identity file', { skip: process.platform === 'win32' && 'no POSIX file modes on Windows' }, async () => {
   const { chmodSync } = await import('node:fs');
   const home = join(dir, 'loose');
   initHome(home, { name: 'Loose', relayUrl });

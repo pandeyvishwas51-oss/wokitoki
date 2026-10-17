@@ -26,7 +26,7 @@ before(async () => {
 after(async () => {
   await Promise.all([...bridges].map((b) => b.stop()));
   await testnet.destroy();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
 });
 
 async function waitFor<T>(what: string, fn: () => T | undefined | null | false, timeoutMs = 15_000): Promise<T> {

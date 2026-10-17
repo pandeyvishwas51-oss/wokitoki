@@ -1,5 +1,5 @@
 // Local control API for the CLI (and later MCP/console): HTTP over a Unix socket inside
-// the 0700 WokiToki home. No TCP port is opened; filesystem permissions are the auth.
+// the 0700 WokiToki home (a named pipe on Windows). No TCP port is opened; filesystem permissions are the auth.
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { z } from 'zod';
@@ -78,7 +78,7 @@ export function startControlServer(bridge: Bridge, socketPath: string, onShutdow
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(socketPath, () => {
-      chmodSync(socketPath, 0o600);
+      if (process.platform !== 'win32') chmodSync(socketPath, 0o600); // a named pipe is not a file
       resolve(server);
     });
   });
@@ -116,15 +116,16 @@ export function callDaemon<T = unknown>(socketPath: string, method: 'GET' | 'POS
 /** Run wokitoki daemon in the foreground until SIGINT/SIGTERM or POST /shutdown. */
 export async function runDaemon(home: string, opts: BridgeOptions = {}): Promise<void> {
   const { socket } = homePaths(home);
+  const win = process.platform === 'win32'; // named pipe: short fixed name, gone when its process exits, never unlinked
   // macOS sun_path is 104 bytes, Linux 108.
-  if (Buffer.byteLength(socket) > 100) throw new Error(`socket path too long for this OS (${socket}); use a shorter WOKITOKI_HOME`);
-  if (existsSync(socket)) {
+  if (!win && Buffer.byteLength(socket) > 100) throw new Error(`socket path too long for this OS (${socket}); use a shorter WOKITOKI_HOME`);
+  if (win || existsSync(socket)) {
     const alive = await callDaemon(socket, 'GET', '/status').then(
       () => true,
       () => false,
     );
     if (alive) throw new DaemonAlreadyRunning(`wokitoki daemon is already running for ${home}`);
-    rmSync(socket, { force: true });
+    if (!win) rmSync(socket, { force: true });
   }
   process.umask(0o077); // DB, WAL and socket files: owner-only
   // WOKITOKI_DHT_BOOTSTRAP=host:port,host:port points P2P mode at a private DHT (tests, air-gapped LANs).
@@ -141,7 +142,7 @@ export async function runDaemon(home: string, opts: BridgeOptions = {}): Promise
     (closing ??= (async () => {
       server.close();
       await bridge.stop();
-      rmSync(socket, { force: true });
+      if (!win) rmSync(socket, { force: true });
     })());
   let server: Server;
   try {

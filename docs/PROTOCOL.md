@@ -80,7 +80,7 @@ Frames are newline-delimited JSON (≤ 160 KiB each) inside the Noise-encrypted 
 | `{t:"item", item}` | either way | a `MailboxItem` (`envelope` or `pair_decision`); its sender must equal the stream's authenticated key |
 | `{t:"ack", id}` / `{t:"nack", id, code, message, permanent}` | reply | permanent nack codes: `not_paired`, `sender_mismatch`, `expired`, `rejected` |
 
-## Bridge control API (Unix socket, local user only)
+## Bridge control API (Unix socket or Windows named pipe, local user only)
 
 `GET /status`, `GET /identity`, `POST /invites {ttlMs?}`, `POST /invites/join {token}`, `GET /peers?state=`, `POST /peers/decision {ref, decision}`, `POST /messages {to, text, replyTo?}`, `GET /messages?peer=&limit=`, `GET /events?limit=`, `POST /shutdown`.
 

@@ -1,4 +1,4 @@
-// wokitoki CLI. Talks to the local wokitoki daemon over its Unix socket.
+// wokitoki CLI. Talks to the local wokitoki daemon over its Unix socket (a named pipe on Windows).
 // Exit codes: 0 ok, 1 error, 2 usage, 3 daemon not running.
 import { Command } from 'commander';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, wr
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { installService, serviceInstalledFor, startService, uninstallService } from './service.ts';
+import { appData, installService, serviceInstalledFor, startService, uninstallService, winQuote } from './service.ts';
 import { formatFingerprint, fingerprint } from '@wokitoki/crypto';
 import { BridgeError, type MessageView, type PeerView } from '@wokitoki/bridge';
 import { homePaths, initHome, loadHome, resolveHome, saveConfig } from '@wokitoki/bridge/home';
@@ -202,7 +202,8 @@ async function startDaemonInBackground(waitConnectedMs = 3_000): Promise<Status>
     if (serviceInstalledFor(home)) startService();
     else {
       const log = openSync(homePaths(home).log, 'a', 0o600);
-      spawn(process.execPath, [SELF, '--home', home, 'daemon', 'run'], { detached: true, stdio: ['ignore', log, log] }).unref();
+      // cwd: home, so the daemon never pins the caller's directory (Windows cannot delete a directory a process runs in).
+      spawn(process.execPath, [SELF, '--home', home, 'daemon', 'run'], { cwd: home, detached: true, stdio: ['ignore', log, log], windowsHide: true }).unref();
     }
     for (let i = 0; i < 200 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
     if (!(await up())) throw new Error(`wokitoki daemon failed to start; see ${homePaths(home).log}`);
@@ -241,7 +242,7 @@ d.command('stop')
   );
 d.command('status').description('show daemon and network connection status').action(showStatus);
 d.command('install')
-  .description('start the daemon automatically at login (launchd on macOS, systemd --user on Linux)')
+  .description('start the daemon automatically at login (launchd on macOS, systemd --user on Linux, Startup folder on Windows)')
   .action(
     run(async () => {
       const path = await enableAutostart();
@@ -251,8 +252,10 @@ d.command('install')
 d.command('uninstall')
   .description('stop starting the daemon at login')
   .action(
-    run(() => {
+    run(async () => {
       uninstallService();
+      // launchd and systemd stop the daemon here; a Windows Startup launcher has nothing to stop, so ask the daemon.
+      if (process.platform === 'win32') await stopDaemon().catch(() => {});
       console.log('autostart removed');
     }),
   );
@@ -275,12 +278,19 @@ async function ensureDaemon(): Promise<void> {
 
 function registerMcp(home: string): string {
   const cmd = [process.execPath, BIN, '--home', home, 'mcp'];
-  const has = (bin: string) => !spawnSync(bin, ['--version'], { stdio: 'ignore' }).error;
+  // On Windows claude/codex are usually npm .cmd shims, which Node only runs through cmd.exe (CVE-2024-27980
+  // hardening), so they get one pre-quoted command line there. ponytail: cmd still expands %VAR% inside quotes.
+  const win = process.platform === 'win32';
+  const line = (bin: string, args: readonly string[]) => [bin, ...args].map(winQuote).join(' ');
+  const tool = (bin: string, args: readonly string[]) =>
+    win ? spawnSync(line(bin, args), { stdio: 'ignore', shell: true }) : spawnSync(bin, args, { stdio: 'ignore' });
+  const has = (bin: string) => (win ? tool(bin, ['--version']).status === 0 : !tool(bin, ['--version']).error);
   const done: string[] = [];
   const skipped: string[] = [];
   // The WokiToki Claude Code plugin brings its own MCP server, skill and hooks: don't add a second copy.
+  // Not on Windows: the plugin's MCP server runs `sh`, which is not on PATH there by default.
   const plugins = join(homedir(), '.claude', 'plugins', 'installed_plugins.json');
-  const plugin = existsSync(plugins) && readFileSync(plugins, 'utf8').includes('"wokitoki@');
+  const plugin = !win && existsSync(plugins) && readFileSync(plugins, 'utf8').includes('"wokitoki@');
   const clients = [
     ['claude', 'Claude Code', ['mcp', 'add', '--scope', 'user', 'wokitoki', '--', ...cmd]],
     ['codex', 'Codex', ['mcp', 'add', 'wokitoki', '--', ...cmd]],
@@ -289,12 +299,15 @@ function registerMcp(home: string): string {
     if (!has(bin)) continue;
     if (bin === 'claude' && plugin) {
       // Drop what an earlier setup added, or the agent sees every tool twice.
-      spawnSync(bin, ['mcp', 'remove', 'wokitoki', '-s', 'user'], { stdio: 'ignore' });
+      tool(bin, ['mcp', 'remove', 'wokitoki', '-s', 'user']);
       rmSync(join(homedir(), '.claude', 'skills', 'wokitoki'), { recursive: true, force: true });
       done.push('Claude Code (plugin)');
       continue;
     }
-    if (spawnSync(bin, ['mcp', 'get', 'wokitoki'], { stdio: 'ignore' }).status !== 0) execFileSync(bin, [...add], { stdio: 'ignore' });
+    if (tool(bin, ['mcp', 'get', 'wokitoki']).status !== 0) {
+      if (win) execFileSync(line(bin, add), { stdio: 'ignore', shell: true });
+      else execFileSync(bin, [...add], { stdio: 'ignore' });
+    }
     done.push(label);
   }
   // The skill tells Claude Code when and how to use the tools (and what never to do with them).
@@ -307,7 +320,7 @@ function registerMcp(home: string): string {
   const editors = [
     ['Cursor', join(homedir(), '.cursor'), 'mcp.json', 'mcpServers', {}],
     ['Windsurf', join(homedir(), '.codeium', 'windsurf'), 'mcp_config.json', 'mcpServers', {}],
-    ['VS Code', join(homedir(), process.platform === 'darwin' ? 'Library/Application Support/Code/User' : '.config/Code/User'), 'mcp.json', 'servers', { type: 'stdio' }],
+    ['VS Code', win ? join(appData(), 'Code', 'User') : join(homedir(), process.platform === 'darwin' ? 'Library/Application Support/Code/User' : '.config/Code/User'), 'mcp.json', 'servers', { type: 'stdio' }],
   ] as const;
   for (const [label, dir, file, key, extra] of editors) {
     if (!existsSync(dir)) continue;
@@ -386,7 +399,14 @@ pair
           `  ${x.token}`,
           '',
           'Send your friend ONE of these:',
-          ...(p2p ? [`  New to WokiToki:  curl -fsSL ${INSTALL_URL} | bash -s -- --name "<their name>" --join ${x.token}`] : []),
+          ...(p2p
+            ? [
+                `  New to WokiToki:  curl -fsSL ${INSTALL_URL} | bash -s -- --name "<their name>" --join ${x.token}`,
+                // Two lines, not `&&`: Windows PowerShell 5.1 has no `&&`, and cmd has no `;`.
+                `  With npm, any OS: npm install -g wokitoki`,
+                `                    wokitoki setup --name "<their name>" --join ${x.token}`,
+              ]
+            : []),
           `  Already installed: wokitoki pair join ${x.token}`,
           '',
           'The invite alone grants nothing: you both compare a 6-digit verify code, then both approve.',

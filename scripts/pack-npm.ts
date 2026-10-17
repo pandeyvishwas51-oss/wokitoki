@@ -4,8 +4,9 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url)); // not .pathname: wrong on Windows (/C:/...)
 const OUT = join(ROOT, 'dist-npm');
 const REPO = 'https://github.com/pandeyvishwas51-oss/wokitoki';
 const RAW = 'https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main';
@@ -53,7 +54,7 @@ writeFileSync(
       bin: { wokitoki: 'dist/wokitoki.mjs' },
       files: ['dist', 'skills', 'README.md', 'LICENSE'],
       engines: { node: '>=22.18' },
-      os: ['darwin', 'linux'],
+      os: ['darwin', 'linux', 'win32'],
       dependencies: Object.fromEntries(Object.entries(pinned).sort()),
     },
     null,

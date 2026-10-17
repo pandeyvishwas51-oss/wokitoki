@@ -139,7 +139,7 @@ Not verified: Codex actually calling the tools (`codex mcp add` syntax was check
 ## Not verified / known gaps
 
 - **Docker Compose demo:** blocked. Docker is not installed on this machine, and Compose is outside M1.
-- **Linux:** covered only by CI (ubuntu-latest). **Windows:** unsupported (Unix-socket control API); use WSL.
+- **Linux:** covered only by CI (ubuntu-latest). **Windows:** native support (named-pipe control API, Startup-folder autostart) is exercised only by the windows-latest CI job; setup, autostart and MCP registration were not run on a real Windows machine.
 - **Node 22.18** (the engines floor): not run. Only 24.22.0 and 25.9.0 were tested.
 - **Two physical machines / separate OS users:** not run. M1 used two homes on one machine, which gives separate key stores and processes but one OS user.
 - **TLS:** the relay speaks plain HTTP. HTTPS comes from the Cloudflare tunnel or a reverse proxy, and the bridge does not refuse a remote `http://` relay (it only warns at `init`).

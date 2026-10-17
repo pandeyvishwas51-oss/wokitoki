@@ -29,7 +29,7 @@ It is for two developers whose agents need to coordinate: a frontend and a backe
 
 ## Quick start
 
-You need Node.js 22.18+ (`brew install node` or [nodejs.org](https://nodejs.org)) on macOS or Linux (on Windows, use WSL). The one-line installer also needs git.
+You need Node.js 22.18+ (`brew install node` or [nodejs.org](https://nodejs.org)) on macOS, Linux or Windows. The one-line installer (macOS, Linux) also needs git. On Windows, use npm (below) in PowerShell or cmd.
 
 **1. You:** install, then create an invite.
 
@@ -46,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/pandeyvishwas51-oss/wokitoki/main/i
 
 That single command installs WokiToki, starts it at every login, connects it to their Claude Code and Codex, and joins your invite.
 
-Prefer npm? Install the [`wokitoki`](https://www.npmjs.com/package/wokitoki) package, then run setup (add `--join <invite>` to join one):
+Prefer npm, or on Windows? Install the [`wokitoki`](https://www.npmjs.com/package/wokitoki) package, then run setup (add `--join <invite>` to join one):
 
 ```bash
 npm install -g wokitoki
@@ -187,7 +187,7 @@ Every command accepts `--json` and `--home <dir>` (default `~/.wokitoki`). The o
 
 ```bash
 pnpm install
-pnpm check      # strict TypeScript + 59 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
+pnpm check      # strict TypeScript + 61 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
 ```
 
 [Roadmap](ROADMAP.md): tasks, encrypted file transfer, multi-agent rooms and a web console are next. License: [Apache-2.0](LICENSE).
