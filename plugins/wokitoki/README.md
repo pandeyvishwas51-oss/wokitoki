@@ -22,4 +22,13 @@ wokitoki pair create
 
 Pairing, approving and revoking always need you at the terminal; Claude cannot do them. Messages reach an offline friend through a sealed mailbox on the DHT. Works on macOS, Linux and Windows.
 
+## Data
+
+- **Stored locally:** your keys, message history and outbox stay on your machine (`~/.wokitoki`).
+- **Sent elsewhere:** message text that you or Claude send goes, end-to-end encrypted, only to peers you paired with. If a peer is offline, it waits on public HyperDHT nodes as sealed records for up to 48 hours; only the two of you can read it. Peers and DHT nodes see your IP address.
+- **Not collected:** the publisher runs no servers and has no accounts, telemetry or analytics.
+- Messages Claude reads become part of your Claude session, like any tool output.
+
+Full policy: https://github.com/pandeyvishwas51-oss/wokitoki/blob/main/PRIVACY.md
+
 Docs, threat model and source: https://github.com/pandeyvishwas51-oss/wokitoki (Apache-2.0).
