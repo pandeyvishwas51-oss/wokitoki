@@ -53,6 +53,8 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | CI | Node 22.18 (the engines floor) added next to Node 24 on Ubuntu and macOS |
 | DHT mailbox (offline delivery), testnet | sender publishes and goes offline, receiver starts later and reads the message, its receipt and ack flow back the same way; passed 3 runs in a row. Mutation check: with the mailbox disabled the test fails. Sealed records open only with the right pair key. `pnpm check` **61 / 61** |
 | DHT mailbox, live public HyperDHT (2026-10-17) | Alice published 19 s after Bob went offline and then stopped; Bob, started after Alice was gone, had the message 2 s after coming online; Alice, started after Bob was gone, saw `delivered` 3.5 s after coming online. Values over about 1.2 KB time out on the public DHT, so envelopes are chunked to 1000 bytes. |
+| Native Windows (CI run 39018113439, windows-latest, Node 24) | 62 / 64 pass natively, including P2P on the testnet, the multi-process CLI e2e with real daemons on named pipes, and MCP calls; 2 file-mode tests skipped by design. Control-pipe handshake: an impostor on the pipe gets only a nonce and none of its output is passed on (test runs on every OS). |
+| Node 22.18 relay reconnect | CI first showed the relay-outage test hanging on Node 22 (a failed WebSocket attempt there can end without a close event). After the fix, all 5 jobs pass: Ubuntu and macOS on Node 22.18 and 24, Windows on Node 24. |
 
 ## Serverless P2P mode (M2.5), verified 2026-10-16
 
