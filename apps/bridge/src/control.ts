@@ -100,12 +100,14 @@ export async function callDaemon<T = unknown>(socketPath: string, method: 'GET' 
   const agent = new Agent({ keepAlive: true, maxSockets: 1 });
   try {
     const nonce = randomBytes(16).toString('hex');
-    const hello = await send<{ proof?: unknown }>(socketPath, 'GET', `/hello?n=${nonce}`, undefined, agent);
+    const impostor = new BridgeError(502, 'daemon_impostor', `the process answering on ${socketPath} is not your wokitoki daemon; nothing was sent`);
+    // Until the proof checks out, nothing from the other end (status, error text, body) is passed on.
+    const hello = await send<{ proof?: unknown }>(socketPath, 'GET', `/hello?n=${nonce}`, undefined, agent).catch((e: unknown) => {
+      throw e instanceof DaemonUnavailable ? e : impostor;
+    });
     const want = Buffer.from(proof(key, nonce), 'hex');
     const got = typeof hello.proof === 'string' ? Buffer.from(hello.proof, 'hex') : Buffer.alloc(0);
-    if (got.length !== want.length || !timingSafeEqual(got, want)) {
-      throw new BridgeError(502, 'daemon_impostor', `the process answering on ${socketPath} is not your wokitoki daemon; nothing was sent`);
-    }
+    if (got.length !== want.length || !timingSafeEqual(got, want)) throw impostor;
     return await send<T>(socketPath, method, path, body, agent, true);
   } finally {
     agent.destroy();

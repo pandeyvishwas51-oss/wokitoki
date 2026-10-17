@@ -42,8 +42,9 @@ function pipeName(home: string): string {
     const id = readFileSync(join(home, 'identity.json'));
     h.update(id);
     key = createHash('sha256').update('wokitoki-control-v1\0').update(id).digest();
-  } catch {
-    /* not set up yet: no daemon can run, nothing to protect */
+  } catch (e) {
+    // Not set up yet: no daemon can run, nothing to protect. Any other failure must not silently skip the handshake.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
   }
   const name = `\\\\.\\pipe\\wokitoki-${h.digest('hex').slice(0, 32)}`;
   if (key) pipeKeys.set(name, key);
