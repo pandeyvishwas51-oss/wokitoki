@@ -334,7 +334,7 @@ test('M1: invite -> join -> mutual approval -> encrypted message -> reply -> off
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI, '--home', B, 'mcp'], stderr: 'ignore' }));
     try {
       const res = (await client.callTool({ name: 'wokitoki_get_status', arguments: {} })) as { isError?: boolean; content: { text: string }[] };
-      assert.notEqual(res.isError, true, res.content[0]?.text);
+      assert.notEqual(res.isError, true, res.content[0]?.text ?? 'tool returned an error');
       assert.match(res.content[0]?.text ?? '', /"name": "Bob"/);
     } finally {
       await client.close();
