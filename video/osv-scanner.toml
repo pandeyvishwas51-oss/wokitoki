@@ -1,0 +1,20 @@
+# video/ is the Remotion project that rendered the launch video once, offline, from our own
+# inputs (text-to-speech and image processing on local files). Nothing in it ships in the
+# wokitoki npm package, the plugin or the daemon, and these advisories have no fixed release yet.
+# Revisit when a fix lands: npm audit in video/.
+
+[[IgnoredVulns]]
+id = "GHSA-f88m-g3jw-g9cj"
+reason = "sharp/libvips, offline demo-video tooling only; untrusted images are never processed; not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-rgj7-g3m4-5g8c"
+reason = "sharp/libheif, offline demo-video tooling only; untrusted images are never processed; not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-wq5f-xc86-pv6w"
+reason = "sharp/librsvg, offline demo-video tooling only; untrusted images are never processed; not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-hp3w-g68c-fv3c"
+reason = "sprintf-js DoS via unbounded precision, transitive in offline demo-video tooling only; not shipped"
