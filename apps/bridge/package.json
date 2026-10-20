@@ -12,7 +12,7 @@
   "dependencies": {
     "@wokitoki/crypto": "workspace:*",
     "@wokitoki/protocol": "workspace:*",
-    "zod": "4.6.5",
-    "hyperdht": "6.34.0"
+    "zod": "4.6.7",
+    "hyperdht": "6.34.1"
   }
 }
