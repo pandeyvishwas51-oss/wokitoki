@@ -54,7 +54,8 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
     {
       title: 'WokiToki status',
       description: 'Show this WokiToki identity, network connection state (peer-to-peer or relay), pending outbox size and peer counts.',
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      inputSchema: {},
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     () => guard(async () => ok(await daemon('GET', '/status'))),
   );
@@ -67,7 +68,7 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
         'List agents this machine is paired with. Only peers in state "active" can receive messages. ' +
         'Pairing and approval are done by the human with the wokitoki CLI, not by this tool.',
       inputSchema: { state: z.enum(['pending', 'active', 'rejected', 'revoked']).optional().describe('filter by pairing state') },
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     ({ state }) => guard(async () => ok((await daemon<PeerView[]>('GET', `/peers${state ? `?state=${state}` : ''}`)).map(peerSummary))),
   );
@@ -102,7 +103,7 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
         limit: z.number().int().min(1).max(200).optional().describe('max messages (default 50)'),
         markRead: z.boolean().optional().describe('mark returned messages as read (default true)'),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, // marks messages read
     },
     ({ peer, limit, markRead }) =>
       guard(async () => {
@@ -125,7 +126,7 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
         peer: z.string().max(128).optional().describe('only this peer (name or device id)'),
         limit: z.number().int().min(1).max(200).optional().describe('max messages (default 20)'),
       },
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     ({ peer, limit }) =>
       guard(async () => {

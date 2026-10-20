@@ -200,9 +200,14 @@ test('M1: invite -> join -> mutual approval -> encrypted message -> reply -> off
     const client = new Client({ name: 'wokitoki-e2e', version: '1.0.0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI, '--home', A, 'mcp'], stderr: 'ignore' }));
     try {
-      const names = (await client.listTools()).tools.map((x) => x.name).sort();
-      assert.deepEqual(names, ['wokitoki_get_status', 'wokitoki_list_messages', 'wokitoki_list_peers', 'wokitoki_read_inbox', 'wokitoki_send_message']);
-      assert.ok(!names.some((n) => /pair|approve|revoke/.test(n)), 'pairing stays human-only');
+      const { tools } = await client.listTools();
+      assert.deepEqual(tools.map((x) => x.name).sort(), ['wokitoki_get_status', 'wokitoki_list_messages', 'wokitoki_list_peers', 'wokitoki_read_inbox', 'wokitoki_send_message']);
+      // Directories (OpenAI's, trust indexes) reject tools without all four behaviour hints or an input schema.
+      for (const tool of tools) {
+        for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as const) assert.equal(typeof tool.annotations?.[hint], 'boolean', `${tool.name} ${hint}`);
+        assert.equal(tool.inputSchema.type, 'object', tool.name);
+      }
+      assert.ok(!tools.some((x) => /pair|approve|revoke/.test(x.name)), 'pairing stays human-only');
       const text = (r: unknown) => ((r as { content: { text: string }[] }).content[0]?.text ?? '');
       const call = async (name: string, args: Record<string, unknown> = {}) => client.callTool({ name, arguments: args });
 
