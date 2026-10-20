@@ -22,5 +22,8 @@
     "@types/react": "19.3.0",
     "kokoro-js": "1.2.1",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "sharp": "0.35.5"
   }
 }
