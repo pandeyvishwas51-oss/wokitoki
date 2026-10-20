@@ -23,7 +23,13 @@ const utf8 = new TextEncoder();
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
 
 export const toB64 = (u: Uint8Array): string => Buffer.from(u).toString('base64url');
-export const fromB64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, 'base64url'));
+// Strict: Buffer's decoder ignores stray characters and unused trailing bits, so several strings could
+// decode to the same bytes (a fuzz test found a ciphertext with two spellings). Only the canonical form is accepted.
+export const fromB64 = (s: string): Uint8Array => {
+  const bytes = new Uint8Array(Buffer.from(s, 'base64url'));
+  if (Buffer.from(bytes).toString('base64url') !== s) throw new Error('invalid base64url: not in canonical form');
+  return bytes;
+};
 const toHex = (u: Uint8Array): string => Buffer.from(u).toString('hex');
 
 // Domain-separated BLAKE2b over fixed-length parts.
