@@ -42,6 +42,17 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
 | `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
+## 0.4.0: hardening, reliability, real-agent checks (2026-10-20)
+
+| Check | Result |
+|---|---|
+| `pnpm check` | **73 / 73** on macOS; CI on Ubuntu, macOS (Node 22.18 and 24) and Windows (Node 24) |
+| Inbound limits (P2P tests) | a peer sending 8 messages into a burst of 3 at 10/s: all 8 arrive, in order, once, and throttling is audited; with a 2-unread cap the rest wait in the sender's outbox and arrive after the agent reads |
+| Fuzzing (`tests/fuzz.test.ts`, also at 3,000 cases per property) | P2P frames, invites, envelopes, DHT mailbox records and the control API refuse hostile input cleanly. It found one real issue: a ciphertext had two base64url spellings; decoding is now canonical-only |
+| Public-DHT soak (20 min, messages both ways every 15 s, a restart at minute 7, receiver offline minutes 12 to 15) | Alice to Bob: 79 sent, 79 received, 0 duplicates, in order, max wait 177 s (the offline window). Bob to Alice: 67 sent, 67 received, 0 duplicates, in order |
+| Real agents (headless Claude Code on both sides, temporary MCP configs, public DHT) | Vishwas's agent asked Rahul's whether `/orders` returns paise; Rahul's agent read and replied; Vishwas's agent read the answer. Each step took 9 to 11 s. Two fixes came from this run: `wokitoki_send_message` now waits up to 3 s and reports `delivered` instead of `queued` when the peer is online, and the inbox tools tell the agent whose inbox it is reading |
+| Codex | not run: the local Codex CLI is configured for a custom endpoint that rejected its key (401) |
+
 ## 0.3.0: Claude Code plugin, unread alerts, more editors (2026-10-17)
 
 | Check | Result |

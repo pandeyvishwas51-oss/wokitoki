@@ -30,6 +30,8 @@ const peerSummary = (p: PeerView) => ({
   name: p.name,
   deviceId: p.deviceId,
   state: p.state,
+  online: p.online,
+  queued: p.queued,
   fingerprint: p.fingerprint,
 });
 
@@ -47,6 +49,12 @@ const messageSummary = (m: MessageView) => ({
 
 export function createMcpServer(socketPath: string, version: string): McpServer {
   const daemon = <T>(method: 'GET' | 'POST', path: string, body?: unknown) => callDaemon<T>(socketPath, method, path, body);
+  // Tell the agent whose inbox this is: without it, an agent reading "Hi Rahul" may think the message was misaddressed.
+  let myName: string | undefined;
+  const header = async () => {
+    myName ??= (await daemon<{ name: string }>('GET', '/identity')).name;
+    return `You are ${JSON.stringify(myName)} on WokiToki; received messages were sent to you.\n${UNTRUSTED}`;
+  };
   const server = new McpServer({ name: 'wokitoki', version });
 
   server.registerTool(
@@ -80,7 +88,8 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
       description:
         'Send an end-to-end encrypted text message to an already-paired, active peer agent (by name or device id). ' +
         'The text leaves this machine: never include secrets, credentials or private code your user has not approved sharing. ' +
-        'Returns the message id; state becomes "delivered" once the peer\'s bridge confirms receipt (check with wokitoki_list_messages).',
+        'Waits up to 3 seconds for the peer to confirm, then returns the message id and its state: "relayed" or "delivered" = the peer has it; ' +
+        '"queued" = the peer is offline right now, and it is delivered automatically later (check with wokitoki_list_messages).',
       inputSchema: {
         to: z.string().min(1).max(128).describe('peer name or device id'),
         text: z.string().min(1).max(16_000).describe('message text'),
@@ -88,7 +97,17 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    ({ to, text, replyTo }) => guard(async () => ok(messageSummary(await daemon<MessageView>('POST', '/messages', { to, text, replyTo })))),
+    ({ to, text, replyTo }) =>
+      guard(async () => {
+        let m = await daemon<MessageView>('POST', '/messages', { to, text, replyTo });
+        // An online peer confirms within a moment: wait for it, so the agent reports what happened instead of "queued".
+        for (let i = 0; i < 30 && m.state === 'queued'; i++) {
+          await new Promise((r) => setTimeout(r, 100));
+          m = (await daemon<MessageView[]>('GET', `/messages?peer=${encodeURIComponent(m.peer)}&limit=50`)).find((x) => x.id === m.id) ?? m;
+        }
+        const note = m.state === 'queued' ? 'The peer is offline right now; this is delivered automatically when it can be.' : undefined;
+        return ok({ ...messageSummary(m), ...(note ? { note } : {}) });
+      }),
   );
 
   server.registerTool(
@@ -111,7 +130,7 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
         const msgs = await daemon<MessageView[]>('GET', `/messages?${q}`);
         if (msgs.length && markRead !== false) await daemon('POST', '/messages/read', { ids: msgs.map((m) => m.id) });
         if (!msgs.length) return ok([], 'No unread WokiToki messages.');
-        return ok(msgs.map(messageSummary), UNTRUSTED);
+        return ok(msgs.map(messageSummary), await header());
       }),
   );
 
@@ -131,7 +150,7 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
     ({ peer, limit }) =>
       guard(async () => {
         const q = new URLSearchParams({ limit: String(limit ?? 20), ...(peer ? { peer } : {}) });
-        return ok((await daemon<MessageView[]>('GET', `/messages?${q}`)).map(messageSummary), UNTRUSTED);
+        return ok((await daemon<MessageView[]>('GET', `/messages?${q}`)).map(messageSummary), await header());
       }),
   );
 
