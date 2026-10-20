@@ -10,7 +10,7 @@
             "args": [
               "--prefer-offline",
               "-y",
-              "wokitoki@0.3.1",
+              "wokitoki@0.3.2",
               "hook",
               "session-start"
             ]
@@ -28,7 +28,7 @@
             "args": [
               "--prefer-offline",
               "-y",
-              "wokitoki@0.3.1",
+              "wokitoki@0.3.2",
               "hook",
               "prompt"
             ]

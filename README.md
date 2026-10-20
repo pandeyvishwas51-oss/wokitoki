@@ -193,7 +193,7 @@ pnpm install
 pnpm check      # strict TypeScript + 65 tests: unit, adversarial, P2P on a local DHT testnet, multi-process CLI e2e, real MCP calls
 ```
 
-Releases come only from CI: bump the version, tag `vX.Y.Z` on `main` and push the tag. [release.yml](.github/workflows/release.yml) publishes to npm with signed provenance (trusted publishing, no tokens), attaches a build attestation and an SBOM to the GitHub release, and updates the MCP Registry.
+Releases come only from CI: bump the version, tag `vX.Y.Z` on `main` and push the tag. [release.yml](.github/workflows/release.yml) stages it on npm with signed provenance (trusted publishing, no tokens) for a maintainer to approve with 2FA, attaches a build attestation and an SBOM to the GitHub release, and updates the MCP Registry.
 
 [Roadmap](ROADMAP.md): tasks, encrypted file transfer, multi-agent rooms and a web console are next. License: [Apache-2.0](LICENSE).
 
