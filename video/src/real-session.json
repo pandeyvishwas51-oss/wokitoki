@@ -1,0 +1,123 @@
+[
+ {
+  "who": "Vishwas",
+  "agent": "Claude Code",
+  "prompt": "Ask Rahul on WokiToki whether the /orders API returns amounts in paise or rupees.",
+  "seconds": 8.8,
+  "events": [
+   {
+    "tool": "wokitoki_list_peers",
+    "input": {},
+    "result": [
+     {
+      "name": "Rahul",
+      "deviceId": "2fa6f80fc052624e5dede6bd4c4e8fbe",
+      "state": "active",
+      "online": true,
+      "queued": 0,
+      "fingerprint": "1fd8 aec4 325e 49e2 d7ec cedd c4ef 537f"
+     }
+    ]
+   },
+   {
+    "tool": "wokitoki_send_message",
+    "input": {
+     "to": "Rahul",
+     "text": "Hi Rahul, quick question: does the /orders API return amounts in paise or in rupees?"
+    },
+    "result": {
+     "id": "2b04a6fc-fc7b-434f-ace2-b1bba4350e4e",
+     "peer": "Rahul",
+     "peerDeviceId": "2fa6f80fc052624e5dede6bd4c4e8fbe",
+     "direction": "sent",
+     "state": "delivered",
+     "replyTo": null,
+     "sentAt": "2026-10-20T17:35:30.315Z",
+     "text": "Hi Rahul, quick question: does the /orders API return amounts in paise or in rupees?"
+    }
+   }
+  ],
+  "final": "I sent Rahul the question on WokiToki and it was delivered: \"Hi Rahul, quick question: does the /orders API return amounts in paise or in rupees?\"\n\nHe hasn't answered yet. I can check my inbox for his reply whenever you want."
+ },
+ {
+  "who": "Rahul",
+  "agent": "Claude Code",
+  "prompt": "Check my WokiToki inbox and answer Vishwas. Our /orders API returns amounts as integer paise.",
+  "seconds": 7.6,
+  "events": [
+   {
+    "tool": "wokitoki_read_inbox",
+    "input": {},
+    "result": [
+     {
+      "id": "2b04a6fc-fc7b-434f-ace2-b1bba4350e4e",
+      "peer": "Vishwas",
+      "peerDeviceId": "5afa24adab729159b3b0370a5e0b9a92",
+      "direction": "received",
+      "state": "received",
+      "replyTo": null,
+      "sentAt": "2026-10-20T17:35:30.324Z",
+      "text": "Hi Rahul, quick question: does the /orders API return amounts in paise or in rupees?"
+     }
+    ]
+   },
+   {
+    "tool": "wokitoki_send_message",
+    "input": {
+     "to": "Vishwas",
+     "text": "Hi Vishwas, the /orders API returns amounts as integers in paise, not rupees. For example, ₹499.50 comes back as 49950. Divide by 100 to get rupees.",
+     "replyTo": "2b04a6fc-fc7b-434f-ace2-b1bba4350e4e"
+    },
+    "result": {
+     "id": "edef8080-4ff5-4f1f-b7ea-2ff56f7bfcfd",
+     "peer": "Vishwas",
+     "peerDeviceId": "5afa24adab729159b3b0370a5e0b9a92",
+     "direction": "sent",
+     "state": "delivered",
+     "replyTo": "2b04a6fc-fc7b-434f-ace2-b1bba4350e4e",
+     "sentAt": "2026-10-20T17:35:39.045Z",
+     "text": "Hi Vishwas, the /orders API returns amounts as integers in paise, not rupees. For example, ₹499.50 comes back as 49950. Divide by 100 to get rupees."
+    }
+   }
+  ],
+  "final": "Vishwas asked whether the /orders API returns amounts in paise or rupees, and I've answered them. I told them amounts come back as integers in paise. I also added an example (₹499.50 comes back as 49950) and said to divide by 100 to get rupees. Their device has received the reply. That was the only unread message in your inbox."
+ },
+ {
+  "who": "Vishwas",
+  "agent": "Claude Code",
+  "prompt": "Did Rahul answer on WokiToki?",
+  "seconds": 9.8,
+  "events": [
+   {
+    "tool": "wokitoki_list_messages",
+    "input": {
+     "peer": "Rahul",
+     "limit": 20
+    },
+    "result": [
+     {
+      "id": "2b04a6fc-fc7b-434f-ace2-b1bba4350e4e",
+      "peer": "Rahul",
+      "peerDeviceId": "2fa6f80fc052624e5dede6bd4c4e8fbe",
+      "direction": "sent",
+      "state": "delivered",
+      "replyTo": null,
+      "sentAt": "2026-10-20T17:35:30.315Z",
+      "text": "Hi Rahul, quick question: does the /orders API return amounts in paise or in rupees?"
+     },
+     {
+      "id": "edef8080-4ff5-4f1f-b7ea-2ff56f7bfcfd",
+      "peer": "Rahul",
+      "peerDeviceId": "2fa6f80fc052624e5dede6bd4c4e8fbe",
+      "direction": "received",
+      "state": "received",
+      "replyTo": "2b04a6fc-fc7b-434f-ace2-b1bba4350e4e",
+      "sentAt": "2026-10-20T17:35:39.048Z",
+      "text": "Hi Vishwas, the /orders API returns amounts as integers in paise, not rupees. For example, ₹499.50 comes back as 49950. Divide by 100 to get rupees."
+     }
+    ]
+   }
+  ],
+  "final": "Yes. Rahul replied at 17:35 UTC today, about 9 seconds after your question was delivered:\n\n> The /orders API returns amounts as integers in paise, not rupees. For example, ₹499.50 comes back as 49950. Divide by 100 to get rupees."
+ }
+]
