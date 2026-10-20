@@ -63,7 +63,8 @@ function parseDuration(s: string): number {
 function peerLine(p: PeerView) {
   const approvals = p.state === 'pending' ? `  you:${p.localApproved ? 'approved' : 'waiting'} peer:${p.remoteApproved ? 'approved' : 'waiting'}` : '';
   const online = p.online === null ? '' : p.online ? '  [online]' : '  [offline]';
-  return `${p.deviceId}  ${safe(p.name).padEnd(20)} ${p.state.padEnd(8)}${approvals}${p.state === 'active' ? online : ''}`;
+  const queued = p.queued ? `  ${p.queued} queued` : '';
+  return `${p.deviceId}  ${safe(p.name).padEnd(20)} ${p.state.padEnd(8)}${approvals}${p.state === 'active' ? online + queued : ''}`;
 }
 
 const joinText = (x: PeerView) =>
@@ -266,7 +267,12 @@ async function enableAutostart(): Promise<string> {
   // Hand over from a manually started daemon to the service manager.
   if (await callDaemon(socket, 'GET', '/status').then(() => true, () => false)) await stopDaemon();
   const path = installService([process.execPath, BIN, '--home', home, 'daemon', 'run'], homePaths(home).log);
-  for (let i = 0; i < 100 && !(await callDaemon(socket, 'GET', '/status').then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+  const up = () => callDaemon(socket, 'GET', '/status').then(() => true, () => false);
+  for (let i = 0; i < 100 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!(await up())) {
+    uninstallService(); // e.g. VBScript disabled on Windows: leave no launcher behind, so on-demand starts still work
+    throw new Error('the login service did not start the daemon');
+  }
   return path;
 }
 program.command('status').description('show daemon and network connection status').action(showStatus);

@@ -15,6 +15,8 @@ import { DhtMailbox } from './dht-mailbox.ts';
 import type { OutboxRow, PeerRow } from './store.ts';
 
 const CONNECT_TIMEOUT_MS = 30_000;
+const WAKE_CHECK_MS = 10_000;
+const WAKE_GAP_MS = 30_000; // a timer this late means the machine slept
 const REQUEST_TIMEOUT_MS = 20_000;
 
 interface Conn {
@@ -37,6 +39,7 @@ export class P2PTransport implements Transport {
   private readonly bootstrap?: NodeAddress[];
   private readonly mailboxIntervalMs: number;
   private mailbox?: DhtMailbox;
+  private wakeTimer?: NodeJS.Timeout;
   private startup?: Promise<void>;
 
   constructor(host: TransportHost, bootstrap?: NodeAddress[], mailboxIntervalMs = 30_000) {
@@ -68,6 +71,7 @@ export class P2PTransport implements Transport {
         this.host.audit('p2p_online', null, { firewalled: this.dht.firewalled });
         this.mailbox = new DhtMailbox(this.dht, this.host, (id) => this.conns.has(id), this.mailboxIntervalMs);
         this.mailbox.start();
+        this.watchForWake();
         // Announce ourselves to every live peer so they flush anything queued for us.
         for (const peer of this.host.livePeers()) {
           this.dial(peer.device_id, this.host.signPubOf(peer)).then(
@@ -85,9 +89,33 @@ export class P2PTransport implements Transport {
     }
   }
 
+  /** After sleep, connections are stale and queues wait on long backoffs: reconnect and flush right away. */
+  private watchForWake() {
+    let last = Date.now();
+    this.wakeTimer = setInterval(() => {
+      const now = Date.now();
+      if (now - last > WAKE_GAP_MS) {
+        this.host.log(`woke after ${Math.round((now - last) / 1000)} s; reconnecting to peers`);
+        this.host.audit('p2p_wake', null, { gapMs: now - last });
+        for (const peer of this.host.livePeers()) {
+          this.disconnect(peer.device_id);
+          this.dial(peer.device_id, this.host.signPubOf(peer)).then(
+            () => this.host.peerOnline(peer.device_id),
+            () => {},
+          );
+        }
+        this.host.transportReady();
+        this.mailbox?.poke();
+      }
+      last = now;
+    }, WAKE_CHECK_MS);
+    this.wakeTimer.unref();
+  }
+
   async stop(): Promise<void> {
     this.stopped = true;
     await this.startup?.catch(() => {});
+    clearInterval(this.wakeTimer);
     await this.mailbox?.stop();
     for (const c of this.conns.values()) c.stream.destroy();
     this.conns.clear();
@@ -284,8 +312,8 @@ export class P2PTransport implements Transport {
         }
         const r = this.host.handleItem(frame.item, conn.deviceId);
         if (r.ok) this.send(conn, { t: 'ack', id: frame.item.id });
-        else if (r.permanent) this.send(conn, { t: 'nack', id: frame.item.id, code: r.code, message: r.code, permanent: true });
-        // transient failure: no answer; the sender times out and retries
+        // A transient refusal (throttled, inbox full) tells the sender to back off and retry.
+        else this.send(conn, { t: 'nack', id: frame.item.id, code: r.code, message: r.code, permanent: r.permanent });
         break;
       }
       case 'ack':

@@ -164,6 +164,14 @@ export class Store {
       )
       .run(m.id, m.peer_id, m.pair_id, m.direction, m.text, m.reply_to, m.state, t, t);
   }
+  countUnread(peerId: string): number {
+    return (this.db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE peer_id = ? AND direction = 'in' AND read_at IS NULL`).get(peerId) as { n: number }).n;
+  }
+  peerActivity(peerId: string): { queued: number; lastMessageAt: number | null } {
+    const queued = (this.db.prepare('SELECT COUNT(*) AS n FROM outbox WHERE peer_id = ?').get(peerId) as { n: number }).n;
+    const last = (this.db.prepare('SELECT MAX(created_at) AS t FROM messages WHERE peer_id = ?').get(peerId) as { t: number | null }).t;
+    return { queued, lastMessageAt: last };
+  }
   getMessage(id: string) {
     return this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as MessageRow | undefined;
   }

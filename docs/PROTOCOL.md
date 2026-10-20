@@ -78,7 +78,7 @@ Frames are newline-delimited JSON (≤ 160 KiB each) inside the Noise-encrypted 
 | `{t:"join", pairId, joiner, mac}` | joiner → inviter | redeem an amp2 invite |
 | `{t:"join_ok", pairId, inviter}` / `{t:"join_err", pairId, status, code, message}` | inviter → joiner | result; after an error the connection is closed |
 | `{t:"item", item}` | either way | a `MailboxItem` (`envelope` or `pair_decision`); its sender must equal the stream's authenticated key |
-| `{t:"ack", id}` / `{t:"nack", id, code, message, permanent}` | reply | permanent nack codes: `not_paired`, `sender_mismatch`, `expired`, `rejected` |
+| `{t:"ack", id}` / `{t:"nack", id, code, message, permanent}` | reply | permanent nack codes: `not_paired`, `sender_mismatch`, `expired`, `rejected`; transient (`permanent:false`, the sender backs off and retries): `rate_limited`, `inbox_full`, `internal` |
 
 ## DHT mailbox (offline delivery)
 

@@ -62,6 +62,11 @@ export interface BridgeOptions {
   dhtBootstrap?: NodeAddress[];
   /** P2P only: how often the DHT mailbox syncs with peers that are not connected. Default 30 s. */
   mailboxIntervalMs?: number;
+  /** Inbound text messages a peer may send: burst size and sustained rate. Defaults 60 and 60/min. */
+  inboundBurst?: number;
+  inboundPerMinute?: number;
+  /** Unread messages from one peer before new ones are refused (the sender keeps them queued). Default 500. */
+  maxUnread?: number;
 }
 
 export interface PeerView {
@@ -77,6 +82,10 @@ export interface PeerView {
   role: PeerRow['role'];
   /** P2P: live connection to this peer right now. null on the relay transport. */
   online: boolean | null;
+  /** Items waiting in our outbox for this peer. */
+  queued: number;
+  /** Time of the newest message either way, or null. */
+  lastMessageAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -106,6 +115,9 @@ export class Bridge implements TransportHost {
   private readonly keys = new Map<string, SessionKeys>();
   // ponytail: failed-join counters live in memory; a daemon restart resets them. Invites expire in <=1h anyway.
   private readonly joinFailures = new Map<string, number>();
+  // ponytail: per-peer inbound buckets live in memory; a restart refills them, which is harmless.
+  private readonly buckets = new Map<string, { tokens: number; at: number }>();
+  private readonly throttleAudited = new Map<string, number>();
   private stopped = false;
   private flushing?: Promise<void>;
   private flushAgain = false;
@@ -193,6 +205,7 @@ export class Bridge implements TransportHost {
       remoteApproved: p.remote_ok === 1,
       role: p.role,
       online: this.transport.isPeerConnected(p.device_id),
+      ...this.store.peerActivity(p.device_id),
       createdAt: p.created_at,
       updatedAt: p.updated_at,
     };
@@ -528,6 +541,10 @@ export class Bridge implements TransportHost {
       this.audit('security.envelope_rejected', env.from, meta);
       return { ok: false, permanent: true, code: 'rejected' };
     }
+    if (payload.type === 'text' && !this.store.getMessage(env.id)) {
+      const refusal = this.inboundRefusal(peer.device_id);
+      if (refusal) return { ok: false, permanent: false, code: refusal }; // the sender keeps it queued and retries later
+    }
     this.store.tx(() => {
       this.store.updatePeer(peer.device_id, { recv_seq: env.seq });
       if (payload.type === 'receipt') {
@@ -578,6 +595,28 @@ export class Bridge implements TransportHost {
         if (r.message_id) this.store.advanceMessage(r.message_id, peerId, 'relayed');
       }
     });
+  }
+
+  /** A paired peer cannot flood this agent: a token bucket per peer, and a cap on unread messages. */
+  private inboundRefusal(peerId: string): 'inbox_full' | 'rate_limited' | null {
+    const burst = this.opts.inboundBurst ?? 60;
+    const perMs = (this.opts.inboundPerMinute ?? 60) / 60_000;
+    let refusal: 'inbox_full' | 'rate_limited' | null = null;
+    if (this.store.countUnread(peerId) >= (this.opts.maxUnread ?? 500)) refusal = 'inbox_full';
+    else {
+      const now = Date.now();
+      const b = this.buckets.get(peerId) ?? { tokens: burst, at: now };
+      b.tokens = Math.min(burst, b.tokens + (now - b.at) * perMs);
+      b.at = now;
+      this.buckets.set(peerId, b);
+      if (b.tokens < 1) refusal = 'rate_limited';
+      else b.tokens -= 1;
+    }
+    if (refusal && Date.now() - (this.throttleAudited.get(peerId) ?? 0) > 60_000) {
+      this.throttleAudited.set(peerId, Date.now());
+      this.audit('security.inbound_throttled', peerId, { reason: refusal });
+    }
+    return refusal;
   }
 
   // ---------------------------------------------------------------- outbox

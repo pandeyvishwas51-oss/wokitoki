@@ -1,8 +1,7 @@
 // Start wokitoki daemon automatically at login: launchd on macOS, systemd --user on Linux, and on Windows
 // a hidden launcher in the user's Startup folder (no admin rights needed).
 // Restarts only after a crash; `wokitoki daemon stop` (clean exit) is respected until next login.
-// ponytail: Windows has no restart after a crash (the Startup folder only runs at login); a Task Scheduler task if that matters.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,6 +13,16 @@ const sh = (s: string) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
 /** One argument of a Windows command line, quoted the way CommandLineToArgvW / the C runtime parse it. */
 export const winQuote = (s: string) => `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1')}"`;
 const vbs = (s: string) => `"${s.replace(/"/g, '""')}"`;
+export const windowsLauncher = (line: string) =>
+  [
+    "\ufeff' WokiToki daemon: started at login by `wokitoki daemon install`; restarted 5 s after a crash",
+    'Set shell = CreateObject("WScript.Shell")',
+    'Do',
+    `  If shell.Run(${vbs(line)}, 0, True) = 0 Then Exit Do`,
+    '  WScript.Sleep 5000',
+    'Loop',
+    '',
+  ].join('\r\n');
 export const appData = () => process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming');
 
 function servicePath(): string {
@@ -44,8 +53,9 @@ export function startService(): void {
       execFileSync('launchctl', ['bootstrap', domain, servicePath()], { stdio: 'ignore' }); // not loaded yet
     }
   } else if (process.platform === 'win32') {
-    // //B: never show a dialog. cwd: the daemon inherits it, and Windows cannot delete a directory a process runs in.
-    execFileSync('wscript.exe', ['//B', '//Nologo', servicePath()], { stdio: 'ignore', cwd: homedir() });
+    // //B: never show a dialog. Detached: the launcher keeps running to restart the daemon after a crash.
+    // cwd: the daemon inherits it, and Windows cannot delete a directory a process runs in.
+    spawn('wscript.exe', ['//B', '//Nologo', servicePath()], { stdio: 'ignore', cwd: homedir(), detached: true, windowsHide: true }).unref();
   } else {
     execFileSync('systemctl', ['--user', 'start', 'wokitoki.service'], { stdio: 'ignore' });
   }
@@ -85,14 +95,9 @@ ${argv.map((a) => `    <string>${xml(a)}</string>`).join('\n')}
     execFileSync('launchctl', ['bootstrap', domain, path]);
   } else if (process.platform === 'win32') {
     // Window style 0 = hidden; cmd only appends the daemon's output to the log. UTF-16 with BOM, so WSH reads non-ASCII paths.
-    const line = `cmd.exe /d /s /c "${argv.map(winQuote).join(' ')} >> ${winQuote(logPath)} 2>&1"`;
-    writeFileSync(path, `\ufeff' WokiToki daemon: started at login by \`wokitoki daemon install\`\r\nCreateObject("WScript.Shell").Run ${vbs(line)}, 0, False\r\n`, 'utf16le');
-    try {
-      startService();
-    } catch (e) {
-      rmSync(path, { force: true }); // e.g. VBScript disabled: leave no launcher behind, so on-demand starts still work
-      throw e;
-    }
+    // Like launchd's KeepAlive SuccessfulExit=false: restart after a crash, stop after a clean exit (`daemon stop`).
+    writeFileSync(path, windowsLauncher(`cmd.exe /d /s /c "${argv.map(winQuote).join(' ')} >> ${winQuote(logPath)} 2>&1"`), 'utf16le');
+    startService(); // the caller checks the daemon came up, and removes the launcher if it did not
   } else {
     writeFileSync(
       path,

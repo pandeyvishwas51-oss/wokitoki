@@ -54,6 +54,11 @@ export class DhtMailbox {
     await this.running;
   }
 
+  /** Sync now instead of waiting for the next interval (e.g. after the machine wakes from sleep). */
+  poke(): void {
+    this.round();
+  }
+
   private round() {
     if (this.stopped || this.running) return;
     const peers = this.host.livePeers().filter((p) => p.state === 'active' && !this.connected(p.device_id));

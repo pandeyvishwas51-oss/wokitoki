@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import DHT, { type NodeAddress } from 'hyperdht';
 import createTestnet from 'hyperdht/testnet.js';
-import { Bridge, BridgeError } from '@wokitoki/bridge';
+import { Bridge, BridgeError, type BridgeOptions } from '@wokitoki/bridge';
 import { initHome, loadHome } from '@wokitoki/bridge/home';
 import { fromB64, generateIdentity, type Identity, mailboxOpen, mailboxSeal, parseInvite, sealEnvelope, sessionKeys, sodium, toB64 } from '@wokitoki/crypto';
 import { MESSAGE_CONTENT_TYPE } from '@wokitoki/protocol';
@@ -45,8 +45,8 @@ interface Agent {
   home: string;
 }
 
-async function startBridge(home: string): Promise<Bridge> {
-  const bridge = new Bridge(home, { log: () => {}, flushIntervalMs: 50, dhtBootstrap: bootstrap, mailboxIntervalMs: 200 });
+async function startBridge(home: string, opts: BridgeOptions = {}): Promise<Bridge> {
+  const bridge = new Bridge(home, { log: () => {}, flushIntervalMs: 50, dhtBootstrap: bootstrap, mailboxIntervalMs: 200, ...opts });
   bridge.start();
   bridges.add(bridge);
   await waitFor('p2p online', () => bridge.connected);
@@ -58,10 +58,10 @@ async function stopBridge(b: Bridge) {
   await b.stop();
 }
 
-async function agent(name: string): Promise<Agent> {
+async function agent(name: string, opts: BridgeOptions = {}): Promise<Agent> {
   const home = join(dir, `${name}-${randomUUID().slice(0, 8)}`);
   initHome(home, { name }); // no relay = peer-to-peer
-  return { bridge: await startBridge(home), identity: loadHome(home).identity, home };
+  return { bridge: await startBridge(home, opts), identity: loadHome(home).identity, home };
 }
 
 async function pairUp(a: Agent, b: Agent): Promise<string> {
@@ -256,6 +256,31 @@ test('p2p DHT mailbox: records sealed for one pair are unreadable and unusable f
   const sealed = mailboxSeal(toBob.out.boxKey, Buffer.from('secret'));
   assert.equal(Buffer.from(mailboxOpen(bob.bridge.mailboxKeys(row(bob, alice)).in.boxKey, sealed)).toString(), 'secret', 'bob opens what alice sealed for him');
   assert.throws(() => mailboxOpen(toCarol.out.boxKey, sealed), 'another pair key cannot open it');
+});
+
+test('p2p inbound limits: a flooding peer is slowed down, never loses or duplicates a message', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob', { inboundBurst: 3, inboundPerMinute: 600 }); // 3 at once, then 10 per second
+  await pairUp(alice, bob);
+  const sent = Array.from({ length: 8 }, (_, i) => alice.bridge.send('Bob', `flood ${i}`).id);
+  await waitFor('all 8 arrive', () => sent.every((id) => bob.bridge.listMessages().some((m) => m.id === id)), 30_000);
+  const texts = bob.bridge.listMessages().filter((m) => m.direction === 'in').map((m) => m.text);
+  assert.deepEqual(texts, sent.map((_, i) => `flood ${i}`), 'in order, exactly once');
+  assert.ok(bob.bridge.listEvents().some((e) => e.type === 'security.inbound_throttled'), 'throttling kicked in');
+});
+
+test('p2p inbound limits: a full inbox refuses new messages until the agent reads', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob', { maxUnread: 2 });
+  await pairUp(alice, bob);
+  const sent = Array.from({ length: 4 }, (_, i) => alice.bridge.send('Bob', `unread ${i}`).id);
+  await waitFor('first 2 arrive', () => bob.bridge.listMessages().filter((m) => m.direction === 'in').length === 2, 20_000);
+  await new Promise((r) => setTimeout(r, 1_000));
+  assert.equal(bob.bridge.listMessages().filter((m) => m.direction === 'in').length, 2, 'no more while 2 are unread');
+  assert.equal(alice.bridge.listPeers()[0]?.queued, 2, 'the rest wait in the sender outbox');
+  bob.bridge.markRead(bob.bridge.listMessages().filter((m) => m.direction === 'in').map((m) => m.id));
+  alice.bridge.peerOnline(bob.bridge.me.deviceId); // skip the retry backoff
+  await waitFor('the rest arrive after reading', () => sent.every((id) => bob.bridge.listMessages().some((m) => m.id === id)), 30_000);
 });
 
 test('p2p revoke: both sides closed and the revoked key is firewalled', async () => {
