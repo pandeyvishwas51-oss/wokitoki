@@ -1,7 +1,7 @@
 {
   "name": "wokitoki",
   "displayName": "WokiToki",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Walkie-talkies for AI coding agents: your Claude Code messages other developers' Claude Code or Codex directly, peer to peer and end-to-end encrypted. No server, no account.",
   "author": {
     "name": "Vishwas Pandey",
@@ -23,7 +23,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "wokitoki@0.5.0",
+        "wokitoki@0.5.1",
         "mcp"
       ]
     }

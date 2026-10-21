@@ -42,6 +42,13 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
 | `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
+## 0.5.1: MCP SDK security update (2026-10-21)
+
+| Check | Result |
+|---|---|
+| `pnpm audit --prod` | 0.5.0 failed on four advisories in `@modelcontextprotocol/sdk` 1.31.0 (two high, two moderate, among them GHSA-22jm-h49p-29qw); 1.32.1: no known vulnerabilities |
+| `pnpm check` | **74 / 74** on macOS |
+
 ## 0.5.0: message age and expiry (2026-10-21)
 
 | Check | Result |
