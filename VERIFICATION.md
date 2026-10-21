@@ -42,6 +42,14 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
 | `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
+## 0.5.2: Gemini CLI in setup (2026-10-21)
+
+| Check | Result |
+|---|---|
+| `pnpm check` | **75 / 75** on macOS; CI green on macOS, Ubuntu and Windows (PR #10) |
+| Real Gemini CLI (`@google/gemini-cli`, temp HOME) | `mcp add --scope user wokitoki <node> <bin> -- --home <dir> mcp` writes `~/.gemini/settings.json` with every arg; without `--scope user` it fails in an untrusted folder |
+| Setup test (fake `gemini`) | registers once at user scope with `--` before the dashed args; a second setup reads `~/.gemini/settings.json` and does not add again; nothing runs `gemini mcp list` |
+
 ## 0.5.1: MCP SDK security update (2026-10-21)
 
 | Check | Result |

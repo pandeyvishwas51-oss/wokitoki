@@ -3,6 +3,6 @@
   "private": true,
   "description": "Lockfile anchor: the plugin runs exactly this wokitoki release through npx.",
   "dependencies": {
-    "wokitoki": "0.5.1"
+    "wokitoki": "0.5.2"
   }
 }
