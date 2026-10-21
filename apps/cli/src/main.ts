@@ -301,6 +301,7 @@ function registerMcp(home: string): string {
   const clients = [
     ['claude', 'Claude Code', ['mcp', 'add', '--scope', 'user', 'wokitoki', '--', ...cmd]],
     ['codex', 'Codex', ['mcp', 'add', 'wokitoki', '--', ...cmd]],
+    ['gemini', 'Gemini CLI', ['mcp', 'add', 'wokitoki', ...cmd]],
   ] as const;
   for (const [bin, label, add] of clients) {
     if (!has(bin)) continue;
@@ -311,7 +312,12 @@ function registerMcp(home: string): string {
       done.push('Claude Code (plugin)');
       continue;
     }
-    if (tool(bin, ['mcp', 'get', 'wokitoki']).status !== 0) {
+    const registered = bin === 'gemini'
+      ? (win
+          ? spawnSync(line(bin, ['mcp', 'list']), { ...winOpts, stdio: 'pipe', encoding: 'utf8' }).stdout
+          : spawnSync(bin, ['mcp', 'list'], { encoding: 'utf8' }).stdout)?.includes('wokitoki')
+      : tool(bin, ['mcp', 'get', 'wokitoki']).status === 0;
+    if (!registered) {
       if (win) execFileSync(line(bin, add), winOpts);
       else execFileSync(bin, [...add], { stdio: 'ignore' });
     }
@@ -344,7 +350,7 @@ function registerMcp(home: string): string {
   const lines = [
     done.length
       ? `✓ AI agents    WokiToki tools${done.includes('Claude Code') ? ' and skill' : ''} added to ${done.join(', ')} (restart open sessions)`
-      : '- AI agents    no Claude Code, Codex, Cursor, Windsurf or VS Code found; any MCP client can run: wokitoki mcp',
+      : '- AI agents    no Claude Code, Codex, Gemini CLI, Cursor, Windsurf or VS Code found; any MCP client can run: wokitoki mcp',
   ];
   for (const s of skipped) lines.push(`! AI agents    could not update ${s}; add an MCP server there that runs: wokitoki mcp`);
   return lines.join('\n');
@@ -352,12 +358,12 @@ function registerMcp(home: string): string {
 
 program
   .command('setup')
-  .description('one step: create identity, start at login, connect Claude Code/Codex, optionally join an invite')
+  .description('one step: create identity, start at login, connect Claude Code/Codex/Gemini CLI, optionally join an invite')
   .option('--name <name>', 'your display name (needed the first time)')
   .option('--join <invite>', 'join this invite right away')
   .option('--relay <url>', 'use a self-hosted relay instead of peer-to-peer')
   .option('--no-autostart', 'do not start the daemon at login')
-  .option('--no-mcp', 'do not register the MCP server with Claude Code / Codex')
+  .option('--no-mcp', 'do not register the MCP server with Claude Code / Codex / Gemini CLI')
   .action(
     run(async (o: { name?: string; join?: string; relay?: string; autostart: boolean; mcp: boolean }) => {
       const { home } = ctx();
