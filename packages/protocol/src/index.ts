@@ -14,6 +14,7 @@ export const LIMITS = {
   inviteTtlMinMs: 30_000,
   inviteTtlMaxMs: 60 * 60_000,
   envelopeTtlMs: 7 * 24 * 60 * 60_000,
+  messageTtlMinMs: 60_000,
   clockSkewMs: 5 * 60_000,
   mailboxMaxItems: 1000,
 } as const;

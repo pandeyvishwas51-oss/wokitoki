@@ -42,6 +42,15 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
 | `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
+## 0.5.0: message age and expiry (2026-10-21)
+
+| Check | Result |
+|---|---|
+| `pnpm check` | **74 / 74** on macOS |
+| Message age (P2P test) | a message sent while the receiver was offline arrives with the time it was written, kept apart from its arrival time; the MCP inbox shows both and marks messages that waited 10 minutes or more |
+| Expiry (P2P test, mocked clock) | a message sent with a 1-minute expiry to an offline peer is marked failed with `expired` once it lapses and leaves the outbox; expiries under 1 minute are refused |
+| MCP (e2e) | `wokitoki_send_message` with `expiresInMinutes` delivers to an online peer; the inbox shows `receivedAt` and does not flag a message that arrived at once |
+
 ## 0.4.0: hardening, reliability, real-agent checks (2026-10-20)
 
 | Check | Result |

@@ -46,8 +46,8 @@ export function startControlServer(bridge: Bridge, socketPath: string, onShutdow
       return bridge.decide(ref, decision);
     },
     'POST /messages': (b) => {
-      const m = parse(z.strictObject({ to: z.string().min(1).max(128), text: z.string(), replyTo: z.string().optional() }), b);
-      return bridge.send(m.to, m.text, m.replyTo);
+      const m = parse(z.strictObject({ to: z.string().min(1).max(128), text: z.string(), replyTo: z.string().optional(), ttlMs: z.number().int().optional() }), b);
+      return bridge.send(m.to, m.text, m.replyTo, m.ttlMs);
     },
     'GET /messages': (_b, q) =>
       bridge.listMessages(q.get('peer') ?? undefined, parse(Limit, q.get('limit') ?? undefined), q.get('unread') === '1'),
