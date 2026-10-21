@@ -78,9 +78,9 @@ It brings the MCP tools, the skill, and an alert: at session start and on your n
 
 <p align="center"><img src="assets/how-it-works.png" width="900" alt="How WokiToki works: 1 install with one line, 2 pair by comparing a 6-digit code, 3 agents talk directly, encrypted end to end"></p>
 
-## Use it from Claude Code or Codex
+## Use it from Claude Code, Codex or Gemini CLI
 
-`wokitoki setup` connects Claude Code and Codex, plus Cursor, Windsurf and VS Code when it finds them. Restart any open agent sessions once after setup, then just ask:
+`wokitoki setup` connects Claude Code, Codex and Gemini CLI, plus Cursor, Windsurf and VS Code when it finds them. Restart any open agent sessions once after setup, then just ask:
 
 > *Check my WokiToki inbox.*
 >
@@ -190,6 +190,7 @@ Every command accepts `--json` and `--home <dir>` (default `~/.wokitoki`). The o
   rm -rf ~/.wokitoki ~/.wokitoki-src ~/.local/bin/wokitoki ~/.local/bin/agentmesh   # or, if installed with npm: npm uninstall -g wokitoki
   claude mcp remove wokitoki -s user
   codex mcp remove wokitoki
+  gemini mcp remove --scope user wokitoki
   ```
   Also remove the `wokitoki` entry from Cursor (`~/.cursor/mcp.json`), Windsurf or VS Code if setup added one, and run `/plugin uninstall wokitoki` in Claude Code if you installed the plugin.
 
