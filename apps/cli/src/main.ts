@@ -292,6 +292,14 @@ function registerMcp(home: string): string {
   const winOpts = { stdio: 'ignore', shell: true, cwd: homedir(), env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } } as const;
   const tool = (bin: string, args: readonly string[]) => (win ? spawnSync(line(bin, args), winOpts) : spawnSync(bin, args, { stdio: 'ignore' }));
   const has = (bin: string) => (win ? tool(bin, ['--version']).status === 0 : !tool(bin, ['--version']).error);
+  // Gemini has no `mcp get`, and `mcp list` loads (and may start) the servers of the current folder: read the user settings.
+  const geminiHas = () => {
+    try {
+      return Boolean(JSON.parse(readFileSync(join(homedir(), '.gemini', 'settings.json'), 'utf8')).mcpServers?.wokitoki);
+    } catch {
+      return false; // missing or unparsable: adding again just updates the entry
+    }
+  };
   const done: string[] = [];
   const skipped: string[] = [];
   // The WokiToki Claude Code plugin brings its own MCP server, skill and hooks: don't add a second copy.
@@ -313,11 +321,7 @@ function registerMcp(home: string): string {
       done.push('Claude Code (plugin)');
       continue;
     }
-    const registered = bin === 'gemini'
-      ? (win
-          ? spawnSync(line(bin, ['mcp', 'list']), { ...winOpts, stdio: 'pipe', encoding: 'utf8' }).stdout
-          : spawnSync(bin, ['mcp', 'list'], { encoding: 'utf8' }).stdout)?.includes('wokitoki')
-      : tool(bin, ['mcp', 'get', 'wokitoki']).status === 0;
+    const registered = bin === 'gemini' ? geminiHas() : tool(bin, ['mcp', 'get', 'wokitoki']).status === 0;
     if (!registered) {
       if (win) execFileSync(line(bin, add), winOpts);
       else execFileSync(bin, [...add], { stdio: 'ignore' });
