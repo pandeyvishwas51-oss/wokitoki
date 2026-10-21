@@ -190,7 +190,7 @@ Every command accepts `--json` and `--home <dir>` (default `~/.wokitoki`). The o
   rm -rf ~/.wokitoki ~/.wokitoki-src ~/.local/bin/wokitoki ~/.local/bin/agentmesh   # or, if installed with npm: npm uninstall -g wokitoki
   claude mcp remove wokitoki -s user
   codex mcp remove wokitoki
-  gemini mcp remove wokitoki
+  gemini mcp remove --scope user wokitoki
   ```
   Also remove the `wokitoki` entry from Cursor (`~/.cursor/mcp.json`), Windsurf or VS Code if setup added one, and run `/plugin uninstall wokitoki` in Claude Code if you installed the plugin.
 

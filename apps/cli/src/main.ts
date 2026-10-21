@@ -301,7 +301,8 @@ function registerMcp(home: string): string {
   const clients = [
     ['claude', 'Claude Code', ['mcp', 'add', '--scope', 'user', 'wokitoki', '--', ...cmd]],
     ['codex', 'Codex', ['mcp', 'add', 'wokitoki', '--', ...cmd]],
-    ['gemini', 'Gemini CLI', ['mcp', 'add', 'wokitoki', ...cmd]],
+    // Gemini's default scope is the current folder, and it parses dashed args as its own unless they follow `--`.
+    ['gemini', 'Gemini CLI', ['mcp', 'add', '--scope', 'user', 'wokitoki', ...cmd.slice(0, 2), '--', ...cmd.slice(2)]],
   ] as const;
   for (const [bin, label, add] of clients) {
     if (!has(bin)) continue;
