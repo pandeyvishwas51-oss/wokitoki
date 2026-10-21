@@ -55,9 +55,9 @@ function run<A extends unknown[]>(fn: (...args: A) => Promise<void> | void) {
 }
 
 function parseDuration(s: string): number {
-  const m = /^(\d+)(s|m|h)$/.exec(s);
-  if (!m) throw new Error(`invalid duration "${s}" (use e.g. 90s, 10m, 1h)`);
-  return Number(m[1]) * { s: 1_000, m: 60_000, h: 3_600_000 }[m[2] as 's' | 'm' | 'h'];
+  const m = /^(\d+)(s|m|h|d)$/.exec(s);
+  if (!m) throw new Error(`invalid duration "${s}" (use e.g. 90s, 10m, 1h, 2d)`);
+  return Number(m[1]) * { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] as 's' | 'm' | 'h' | 'd'];
 }
 
 function peerLine(p: PeerView) {
@@ -492,9 +492,11 @@ msg
   .description('send a message to a paired agent')
   .requiredOption('--text <text>', 'message text (max 16 KiB)')
   .option('--reply-to <message-id>', 'id of the message being answered')
+  .option('--expires <duration>', 'drop it if the agent has not received it by then (1m..7d, default 7d)')
   .action(
-    run(async (to: string, o: { text: string; replyTo?: string }) => {
-      const m = await daemon<MessageView>('POST', '/messages', { to, text: o.text, replyTo: o.replyTo });
+    run(async (to: string, o: { text: string; replyTo?: string; expires?: string }) => {
+      const ttlMs = o.expires === undefined ? undefined : parseDuration(o.expires);
+      const m = await daemon<MessageView>('POST', '/messages', { to, text: o.text, replyTo: o.replyTo, ttlMs });
       out(m, (x) => `${x.id} ${x.state} -> ${safe(x.peerName)}`);
     }),
   );

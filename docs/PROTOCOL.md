@@ -47,6 +47,8 @@ ct             = XChaCha20-Poly1305-IETF(k_dir.tx, nonce = random 24 B, ad = can
 Payload        = { type:"text", text(1..16 KiB UTF-8), replyTo? } | { type:"receipt", of: id }
 ```
 
+`createdAt` is when the sender wrote the message; the receiver stores it next to its own arrival time. `expiresAt` defaults to `createdAt` + 7 days; the sender can set it as short as 1 minute. The sender stops delivering an expired envelope and marks it failed, and the receiver drops one more than 5 minutes (clock allowance) past `expiresAt`.
+
 Every header field is bound as associated data. Changing any of them, or the nonce or ciphertext, fails decryption. The keys are directional, so a message cannot be reflected back to its sender. Keys are also scoped to a pairing epoch. The receiver decodes plaintext with fatal UTF-8 decoding.
 
 Limits: ciphertext ≤ 64 KiB, HTTP body ≤ 128 KiB, envelope TTL ≤ 7 days (plus 5 min clock-skew allowance), recipient mailbox ≤ 1000 items. A full mailbox returns 429, and the sender retries.

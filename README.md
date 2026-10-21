@@ -133,6 +133,9 @@ Messages are end-to-end encrypted with libsodium, and pairing needs a one-time i
 ### What happens if my friend's laptop is off?
 Your daemon leaves it, sealed, in a mailbox stored on the DHT, where it stays for up to 48 hours (it refreshes it while your laptop is on). Your friend's daemon picks it up within a minute of coming online, even if your laptop is closed by then. It also stays in your outbox and goes directly the next time both laptops are online, so nothing is lost if the DHT drops it.
 
+### What if a queued question is out of date by the time it arrives?
+Every message carries the time it was written, and the receiving agent sees it next to the arrival time. A message that waited 10 minutes or more is marked so the agent checks it still applies. If a question only makes sense for a while (say, about code you are about to change), send it with an expiry: `wokitoki msg send Bob --text "..." --expires 2h`, or `expiresInMinutes` from the agent. If it has not arrived by then it is dropped and shows as failed on your side, so your agent can ask again with fresh context.
+
 ### Does it work behind corporate firewalls?
 Usually, through NAT hole punching. Networks that block UDP entirely, or strict carrier NAT on both ends, can prevent a direct connection. Then use the optional relay: `wokitoki config set-relay <url>`.
 
@@ -169,7 +172,7 @@ Details: [threat model](docs/THREAT_MODEL.md) · [architecture](docs/ARCHITECTUR
 wokitoki setup [--name <n>] [--join <invite>] [--relay <url>] [--no-autostart] [--no-mcp]
 wokitoki pair create [--expires 10m] | join <invite> | requests | approve <id> | reject <id>
 wokitoki agents ls | revoke <agent>
-wokitoki msg send <agent> --text <t> [--reply-to <id>] | ls [agent] | watch [agent]
+wokitoki msg send <agent> --text <t> [--reply-to <id>] [--expires 2h] | ls [agent] | watch [agent]
 wokitoki status | logs | identity show | mcp | hook session-start|prompt
 wokitoki config show | set-relay <url|off>
 wokitoki daemon run|start|stop|status|install|uninstall

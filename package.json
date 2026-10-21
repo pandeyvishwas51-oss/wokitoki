@@ -16,7 +16,7 @@
     "pack:npm": "node scripts/pack-npm.ts"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.31.0",
+    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/node": "24.19.0",
     "@wokitoki/bridge": "workspace:*",
     "@wokitoki/crypto": "workspace:*",

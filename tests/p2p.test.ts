@@ -1,6 +1,6 @@
 // Peer-to-peer mode: real bridges on a local HyperDHT testnet (same code path as the public
 // DHT, minus the internet), plus a raw HyperDHT client playing a malicious peer.
-import { test, after, before } from 'node:test';
+import { test, after, before, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -218,8 +218,30 @@ test('p2p offline: messages wait in the outbox and flow when the peer comes back
   assert.equal(alice.bridge.listMessages().find((x) => x.id === m.id)?.state, 'queued');
 
   const bobAgain = await startBridge(bob.home); // restart: same identity, announces itself to Alice
-  await waitFor('bob gets it after coming back', () => bobAgain.listMessages().some((x) => x.id === m.id), 20_000);
+  const got = await waitFor('bob gets it after coming back', () => bobAgain.listMessages().find((x) => x.id === m.id), 20_000);
+  assert.ok(Math.abs(got.sentAt - m.sentAt) < 1_000, 'bob sees when it was written, not only when it arrived');
+  assert.ok(got.createdAt - got.sentAt >= 1_500, 'arrival time is kept separately');
   await waitFor('alice sees delivered', () => alice.bridge.listMessages().find((x) => x.id === m.id)?.state === 'delivered');
+});
+
+test('p2p offline: a message with an expiry fails once it lapses instead of arriving late', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob');
+  await pairUp(alice, bob);
+  assert.throws(() => alice.bridge.send('Bob', 'too short', undefined, 1_000), /between 1 minute/);
+  await stopBridge(bob.bridge);
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    const m = alice.bridge.send('Bob', 'is the endpoint still v2?', undefined, 60_000);
+    const env = JSON.parse(alice.bridge.pendingEnvelopes(bob.bridge.me.deviceId)[0]!.body) as { createdAt: number; expiresAt: number };
+    assert.equal(env.expiresAt - env.createdAt, 60_000);
+    mock.timers.tick(61_000);
+    const failed = await waitFor('alice gives up on it', () => alice.bridge.listMessages().find((x) => x.id === m.id && x.state === 'failed'));
+    assert.match(failed.error ?? '', /expired/);
+    assert.equal(alice.bridge.pendingEnvelopes(bob.bridge.me.deviceId).length, 0);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('p2p DHT mailbox: a message and its receipt move while sender and receiver are never online together', async () => {

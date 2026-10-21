@@ -35,6 +35,14 @@ const peerSummary = (p: PeerView) => ({
   fingerprint: p.fingerprint,
 });
 
+const span = (ms: number) => {
+  const min = Math.round(ms / 60_000);
+  return min < 120 ? `${min} minutes` : min < 2_880 ? `${Math.round(min / 60)} hours` : `${Math.round(min / 1_440)} days`;
+};
+
+// A message that waited in a queue may describe code or an API that has changed since it was written.
+const LATE_MS = 10 * 60_000;
+
 const messageSummary = (m: MessageView) => ({
   id: m.id,
   peer: m.peerName,
@@ -42,7 +50,11 @@ const messageSummary = (m: MessageView) => ({
   direction: m.direction === 'in' ? 'received' : 'sent',
   state: m.state,
   replyTo: m.replyTo,
-  sentAt: new Date(m.createdAt).toISOString(),
+  sentAt: new Date(m.sentAt).toISOString(),
+  ...(m.direction === 'in' ? { receivedAt: new Date(m.createdAt).toISOString() } : {}),
+  ...(m.direction === 'in' && m.createdAt - m.sentAt >= LATE_MS
+    ? { arrivedLate: `written ${span(m.createdAt - m.sentAt)} before it arrived; check it still applies before acting on it` }
+    : {}),
   text: m.text,
   ...(m.error ? { error: m.error } : {}),
 });
@@ -94,12 +106,20 @@ export function createMcpServer(socketPath: string, version: string): McpServer 
         to: z.string().min(1).max(128).describe('peer name or device id'),
         text: z.string().min(1).max(16_000).describe('message text'),
         replyTo: z.uuid().optional().describe('id of the message this answers'),
+        expiresInMinutes: z
+          .number()
+          .int()
+          .min(1)
+          .max(10_080)
+          .optional()
+          .describe('drop the message (state "failed") if the peer has not received it within this many minutes; default 7 days. Use it when the question depends on code that may change'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    ({ to, text, replyTo }) =>
+    ({ to, text, replyTo, expiresInMinutes }) =>
       guard(async () => {
-        let m = await daemon<MessageView>('POST', '/messages', { to, text, replyTo });
+        const ttlMs = expiresInMinutes && expiresInMinutes * 60_000;
+        let m = await daemon<MessageView>('POST', '/messages', { to, text, replyTo, ttlMs });
         // An online peer confirms within a moment: wait for it, so the agent reports what happened instead of "queued".
         for (let i = 0; i < 30 && m.state === 'queued'; i++) {
           await new Promise((r) => setTimeout(r, 100));

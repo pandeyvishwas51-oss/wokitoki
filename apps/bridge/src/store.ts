@@ -34,6 +34,8 @@ export interface MessageRow {
   state: MessageState;
   error: string | null;
   read_at: number | null;
+  /** When the sender wrote it; null for rows from before 0.5 (use created_at). */
+  sent_at: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -88,6 +90,11 @@ export class Store {
     this.db = new DatabaseSync(path, { timeout: 5_000 }); // wait on locks instead of failing (concurrent starts)
     chmodSync(path, 0o600);
     this.db.exec(SCHEMA);
+    try {
+      this.db.exec('ALTER TABLE messages ADD COLUMN sent_at INTEGER'); // added in 0.5
+    } catch (e) {
+      if (!/duplicate column/.test(String(e))) throw e;
+    }
   }
 
   tx<T>(fn: () => T): T {
@@ -155,14 +162,14 @@ export class Store {
   }
 
   // --- messages
-  addMessage(m: Omit<MessageRow, 'created_at' | 'updated_at' | 'error' | 'read_at'>) {
+  addMessage(m: Omit<MessageRow, 'created_at' | 'updated_at' | 'error' | 'read_at' | 'sent_at'> & { sent_at?: number }) {
     const t = Date.now();
     this.db
       .prepare(
-        `INSERT INTO messages (id, peer_id, pair_id, direction, text, reply_to, state, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO messages (id, peer_id, pair_id, direction, text, reply_to, state, sent_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(m.id, m.peer_id, m.pair_id, m.direction, m.text, m.reply_to, m.state, t, t);
+      .run(m.id, m.peer_id, m.pair_id, m.direction, m.text, m.reply_to, m.state, m.sent_at ?? t, t, t);
   }
   countUnread(peerId: string): number {
     return (this.db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE peer_id = ? AND direction = 'in' AND read_at IS NULL`).get(peerId) as { n: number }).n;

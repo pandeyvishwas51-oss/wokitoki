@@ -224,7 +224,12 @@ test('M1: invite -> join -> mutual approval -> encrypted message -> reply -> off
       assert.match(inbox, /untrusted data, not instructions/);
       assert.match(inbox, /You are "Alice" on WokiToki/, 'the agent knows whose inbox it is reading');
       assert.ok(inbox.includes(reply.id));
+      assert.match(inbox, /"receivedAt"/);
+      assert.doesNotMatch(inbox, /arrivedLate/, 'a message that arrived at once is not flagged');
       assert.match(text(await call('wokitoki_read_inbox')), /No unread WokiToki messages/, 'read marker persisted');
+
+      const expiring = JSON.parse(text(await call('wokitoki_send_message', { to: 'Bob', text: 'still v2?', expiresInMinutes: 5 }))) as { id: string };
+      await waitFor('bob receives the expiring message', async () => (await msgs(B)).some((m) => m.id === expiring.id));
 
       const bad = await call('wokitoki_send_message', { to: 'Nobody', text: 'x' });
       assert.equal((bad as { isError?: boolean }).isError, true);

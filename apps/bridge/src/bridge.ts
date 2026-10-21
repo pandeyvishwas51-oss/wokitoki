@@ -100,6 +100,9 @@ export interface MessageView {
   state: MessageRow['state'];
   error: string | null;
   read: boolean;
+  /** When the sender wrote it (sender's clock, never later than arrival). */
+  sentAt: number;
+  /** When it was stored here: for a received message, when it arrived. */
   createdAt: number;
 }
 
@@ -231,6 +234,7 @@ export class Bridge implements TransportHost {
       state: m.state,
       error: m.error,
       read: m.direction === 'out' || m.read_at !== null,
+      sentAt: m.sent_at ?? m.created_at,
       createdAt: m.created_at,
     }));
   }
@@ -424,7 +428,11 @@ export class Bridge implements TransportHost {
 
   // -------------------------------------------------------------- messaging
 
-  send(ref: string, text: string, replyTo?: string): MessageView {
+  /** ttlMs: give up if the peer has not received it by then, e.g. a question about code that may change meanwhile. */
+  send(ref: string, text: string, replyTo?: string, ttlMs: number = LIMITS.envelopeTtlMs): MessageView {
+    if (!Number.isInteger(ttlMs) || ttlMs < LIMITS.messageTtlMinMs || ttlMs > LIMITS.envelopeTtlMs) {
+      throw new BridgeError(400, 'invalid_ttl', `message expiry must be between 1 minute and ${LIMITS.envelopeTtlMs / 86_400_000} days`);
+    }
     const peer = this.resolvePeer(ref);
     if (peer.state !== 'active') {
       const hint = peer.state === 'pending' ? ' (both sides must approve first)' : '';
@@ -435,7 +443,7 @@ export class Bridge implements TransportHost {
     const id = randomUUID();
     this.store.tx(() => {
       this.store.addMessage({ id, peer_id: peer.device_id, pair_id: peer.pair_id, direction: 'out', text, reply_to: replyTo ?? null, state: 'queued' });
-      this.enqueueEnvelope(peer.device_id, payload.data, id);
+      this.enqueueEnvelope(peer.device_id, payload.data, id, ttlMs);
       this.audit('message_sent', peer.device_id, { id });
     });
     return this.listMessages(peer.device_id).find((m) => m.id === id)!;
@@ -560,6 +568,7 @@ export class Bridge implements TransportHost {
           text: payload.text,
           reply_to: payload.replyTo ?? null,
           state: 'received',
+          sent_at: Math.min(env.createdAt, Date.now()),
         });
         this.enqueueEnvelope(peer.device_id, { type: 'receipt', of: env.id });
         this.audit('message_received', peer.device_id, { id: env.id });
@@ -638,7 +647,7 @@ export class Bridge implements TransportHost {
   }
 
   /** Must run inside a store transaction: allocates the next per-pair sequence number. */
-  private enqueueEnvelope(peerId: string, payload: Payload, id: string = randomUUID()) {
+  private enqueueEnvelope(peerId: string, payload: Payload, id: string = randomUUID(), ttlMs: number = LIMITS.envelopeTtlMs) {
     const peer = this.mustPeer(peerId);
     const seq = peer.send_seq + 1;
     this.store.updatePeer(peerId, { send_seq: seq });
@@ -651,7 +660,7 @@ export class Bridge implements TransportHost {
       to: peerId,
       seq,
       createdAt: now,
-      expiresAt: now + LIMITS.envelopeTtlMs,
+      expiresAt: now + ttlMs,
       contentType: MESSAGE_CONTENT_TYPE,
     };
     this.store.addOutbox(peerId, 'envelope', sealEnvelope(header, payload, this.keysFor(peer).tx), payload.type === 'text' ? id : null);
