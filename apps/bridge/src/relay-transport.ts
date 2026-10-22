@@ -15,6 +15,7 @@ export class RelayTransport implements Transport {
   private readonly host: TransportHost;
   private readonly relayUrl: string;
   private readonly reconnectMaxMs: number;
+  private readonly redeliverMs: number;
   private connected = false;
   private stopped = false;
   private ws?: WebSocket;
@@ -23,10 +24,11 @@ export class RelayTransport implements Transport {
   private loop?: Promise<void>;
   private wake?: () => void;
 
-  constructor(host: TransportHost, relayUrl: string, reconnectMaxMs = 5_000) {
+  constructor(host: TransportHost, relayUrl: string, reconnectMaxMs = 5_000, redeliverMs = 15_000) {
     this.host = host;
     this.relayUrl = relayUrl.replace(/\/$/, '');
     this.reconnectMaxMs = reconnectMaxMs;
+    this.redeliverMs = redeliverMs;
   }
 
   start(): void {
@@ -137,8 +139,17 @@ export class RelayTransport implements Transport {
       this.ws = ws;
       let ready = false;
       let watchdog: NodeJS.Timeout | undefined;
+      // The relay pushes every queued item at once and resends unacked ones only on a new connection. Per peer,
+      // items must still be handled in order, like on the other transports: once one is refused for now
+      // (throttled, inbox full), later envelopes from that peer stay unacked too. Otherwise one of them moves
+      // the seq high-water mark past the refused envelope, and its redelivery is dropped as a duplicate.
+      // Reconnecting after redeliverMs makes the relay resend everything unacked, in order.
+      // ponytail: one reconnect retries every held peer; a relay "resend" frame would avoid re-pushing the rest.
+      const held = new Set<string>();
+      let redeliver: NodeJS.Timeout | undefined;
       const finish = () => {
         clearTimeout(watchdog);
+        clearTimeout(redeliver);
         this.connected = false;
         resolve(ready);
       };
@@ -179,9 +190,15 @@ export class RelayTransport implements Transport {
           this.host.audit('relay_connected');
           this.host.transportReady();
         } else if (f.t === 'item') {
+          const from = f.item.kind === 'envelope' ? f.item.envelope.from : undefined;
+          if (from && held.has(from)) return; // waits for redelivery behind the refused one
           const r = this.host.handleItem(f.item);
           // Permanently refused items are acked too: the relay must not redeliver them forever.
           if (r.ok || r.permanent) ws.send(JSON.stringify({ t: 'ack', id: f.item.id }));
+          else if (from) {
+            held.add(from);
+            redeliver ??= setTimeout(() => ws.close(), this.redeliverMs);
+          }
         }
       };
       ws.onclose = (ev) => {

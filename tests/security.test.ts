@@ -70,10 +70,10 @@ interface Agent {
   home: string;
 }
 
-async function agent(name: string): Promise<Agent> {
+async function agent(name: string, opts: ConstructorParameters<typeof Bridge>[1] = {}): Promise<Agent> {
   const home = join(dir, `${name}-${randomUUID().slice(0, 8)}`);
   initHome(home, { name, relayUrl });
-  const bridge = new Bridge(home, { log: () => {}, reconnectMaxMs: 300, flushIntervalMs: 50 });
+  const bridge = new Bridge(home, { log: () => {}, reconnectMaxMs: 300, flushIntervalMs: 50, redeliverMs: 300, ...opts });
   bridge.start();
   bridges.push(bridge);
   await waitFor(`${name} connected`, () => bridge.connected);
@@ -373,6 +373,38 @@ test('re-pairing after revoke starts a new epoch; old-epoch envelopes are refuse
   const m = bob.bridge.send('Alice', 'new epoch hello');
   await waitFor('delivered in new epoch', () => alice.bridge.listMessages().some((x) => x.id === m.id && x.text === 'new epoch hello'));
   assert.ok(!alice.bridge.listMessages().some((x) => x.text === 'from the old epoch'));
+});
+
+// The relay pushes every queued item at once. A refusal that is only for now (throttled, inbox full) leaves
+// that item unacked; a later envelope from the same peer must not be handled before it, or it moves the
+// seq high-water mark past the refused one and the redelivery is dropped as a duplicate: a lost message.
+test('relay inbound limits: a flooding peer is slowed down, never loses or duplicates a message', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob', { inboundBurst: 3, inboundPerMinute: 600 }); // 3 at once, then 10 per second
+  await pairUp(alice, bob);
+  const sent = Array.from({ length: 8 }, (_, i) => alice.bridge.send('Bob', `flood ${i}`).id);
+  await waitFor('all 8 arrive', () => sent.every((id) => bob.bridge.listMessages().some((m) => m.id === id)), 30_000);
+  const texts = bob.bridge.listMessages().filter((m) => m.direction === 'in').map((m) => m.text);
+  assert.deepEqual(texts, sent.map((_, i) => `flood ${i}`), 'in order, exactly once');
+  assert.ok(bob.bridge.listEvents().some((e) => e.type === 'security.inbound_throttled'), 'throttling kicked in');
+});
+
+test('relay inbound limits: a receipt cannot overtake a message refused for a full inbox', async () => {
+  const alice = await agent('Alice');
+  const bob = await agent('Bob', { maxUnread: 1 });
+  await pairUp(alice, bob);
+  const one = alice.bridge.send('Bob', 'one').id;
+  await waitFor('one arrives', () => bob.bridge.listMessages().some((m) => m.id === one));
+  const two = alice.bridge.send('Bob', 'two').id; // refused: Bob has 1 unread
+  await waitFor('two reaches the relay', () => alice.bridge.listMessages().find((m) => m.id === two)?.state === 'relayed');
+  const hi = bob.bridge.send('Alice', 'hi').id; // Alice answers with a receipt, which Bob always accepts
+  await waitFor('Alice gets hi', () => alice.bridge.listMessages().some((m) => m.id === hi));
+  await waitFor('the receipt reaches the relay', () => alice.bridge.status().outbox === 0);
+  await new Promise((r) => setTimeout(r, 300)); // the relay pushes it to Bob
+  bob.bridge.markRead([one]);
+  await waitFor('two arrives once Bob has read one', () => bob.bridge.listMessages().some((m) => m.id === two), 15_000);
+  await waitFor('hi is receipted', () => bob.bridge.listMessages().find((m) => m.id === hi)?.state === 'delivered');
+  assert.deepEqual(bob.bridge.listMessages().filter((m) => m.direction === 'in').map((m) => m.text), ['one', 'two']);
 });
 
 test('bridge refuses a world-readable identity file', { skip: process.platform === 'win32' && 'no POSIX file modes on Windows' }, async () => {

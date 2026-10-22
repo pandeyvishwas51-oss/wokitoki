@@ -67,6 +67,8 @@ export interface BridgeOptions {
   inboundPerMinute?: number;
   /** Unread messages from one peer before new ones are refused (the sender keeps them queued). Default 500. */
   maxUnread?: number;
+  /** Relay only: after a peer's message is refused for now, reconnect this much later so the relay resends it, in order. Default 15 s. */
+  redeliverMs?: number;
 }
 
 export interface PeerView {
@@ -135,7 +137,7 @@ export class Bridge implements TransportHost {
     this.opts = opts;
     this.store = new Store(homePaths(home).db);
     this.transport = config.relayUrl
-      ? new RelayTransport(this, config.relayUrl, opts.reconnectMaxMs)
+      ? new RelayTransport(this, config.relayUrl, opts.reconnectMaxMs, opts.redeliverMs)
       : new P2PTransport(this, opts.dhtBootstrap, opts.mailboxIntervalMs);
   }
 
