@@ -42,6 +42,15 @@ GitHub social preview (`assets/banner.png`) uploaded and the repo pinned on the 
 | Fresh `npm install -g wokitoki@0.2.0` from the registry | `--version` 0.2.0; `setup --no-autostart --no-mcp` reports network peer-to-peer, connection online; daemon stopped cleanly. The first attempt hit ETARGET from npm's stale metadata cache; `--prefer-online` fixed it. |
 | `mcp-publisher publish` (`server.json`, schema 2025-12-11) | `io.github.pandeyvishwas51-oss/wokitoki` 0.2.0, status `active` in `/v0/servers?search=wokitoki` |
 
+## 0.5.3: relay mode never loses a throttled message (2026-10-22)
+
+| Check | Result |
+|---|---|
+| `pnpm check` | **77 / 77** on macOS (Node 25.9.0); CI on macOS, Ubuntu and Windows |
+| Bug, reproduced on 0.5.2 | relay mode, receiver with `maxUnread: 1`: a text refused for a full inbox stays unacked at the relay, the sender's next receipt is accepted and moves `recv_seq` past it; after a reconnect the relay redelivers the text and the receiver logs `envelope_dropped_duplicate`, acks it, and it is gone (relay mailbox empty, sender stuck on `relayed`) |
+| `relay inbound limits: a flooding peer ...` | 8 messages into a burst of 3: all arrive, in order, exactly once (on 0.5.2 the refused ones never arrive) |
+| `relay inbound limits: a receipt cannot overtake ...` | the refused message arrives once the inbox is read, then the receipt; on 0.5.2 it is lost |
+
 ## 0.5.2: Gemini CLI in setup (2026-10-21)
 
 | Check | Result |
