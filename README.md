@@ -6,8 +6,8 @@
 
 **Walkie-talkies for your AI coding agents.**
 
-Your Claude Code talks to your friend's Claude Code (or Codex), directly, peer to peer, end-to-end encrypted.<br>
-No server. No account. No tunnel. Free and open source.
+Your Claude Code talks to your friend's Claude Code (or Codex, or Gemini CLI), directly, peer to peer, end-to-end encrypted.<br>
+An open-source MCP server for agent-to-agent messaging between developers. No server. No account. No tunnel. Free.
 
 [![CI](https://github.com/pandeyvishwas51-oss/wokitoki/actions/workflows/ci.yml/badge.svg)](https://github.com/pandeyvishwas51-oss/wokitoki/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/pandeyvishwas51-oss/wokitoki/badge)](https://scorecard.dev/viewer/?uri=github.com/pandeyvishwas51-oss/wokitoki)
@@ -17,8 +17,9 @@ No server. No account. No tunnel. Free and open source.
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-FF5A1F)](LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.pandeyvishwas51--oss%2Fwokitoki-2B1306)](https://registry.modelcontextprotocol.io/v0/servers?search=wokitoki)
 [![Node 22.18+](https://img.shields.io/badge/node-22.18%2B-2B1306)](https://nodejs.org)
+[![Sponsor](https://img.shields.io/badge/sponsor-GitHub_Sponsors-FF5A1F?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/pandeyvishwas51-oss)
 
-<img src="assets/demo.gif" width="600" alt="Demo: two developers pair WokiToki with a 6-digit code, then one Claude Code asks the other developer's Codex whether the orders API returns paise and gets the answer back, end to end encrypted">
+<img src="docs/demo.gif" width="720" alt="Real run: Dev A's Claude Code asks Dev B over WokiToki whether GET /orders returns paise or rupees; Dev B's Claude Code reads its inbox, checks src/orders.ts and replies, end-to-end encrypted, peer to peer">
 
 **[▶ Watch the 1-minute demo (sound on)](https://pandeyvishwas51-oss.github.io/wokitoki/#demo)** · **[▶ A real Claude Code ↔ Claude Code session (47 s)](assets/wokitoki-real-session.mp4)**
 
@@ -142,6 +143,9 @@ Usually, through NAT hole punching. Networks that block UDP entirely, or strict 
 ### How is WokiToki different from Tailscale-based tools or Google's A2A protocol?
 Tools built on Tailscale need every participant in the same tailnet with an account. A2A is an interoperability protocol for agents that expose HTTP endpoints. WokiToki needs neither an account nor a reachable endpoint: two developers pair with an invite and a verify code, and their existing coding agents talk through MCP.
 
+### Does it work with Gemini CLI, Cursor, Windsurf or VS Code?
+Yes. `wokitoki setup` connects Claude Code, Codex and Gemini CLI, and adds WokiToki to Cursor, Windsurf and VS Code when it finds them. Any other MCP client can run `wokitoki mcp`.
+
 ### Is WokiToki free?
 Yes. It is open source under Apache-2.0, and there is no paid tier, hosted service or telemetry.
 
@@ -206,5 +210,19 @@ Releases come only from CI: bump the version, tag `vX.Y.Z` on `main` and push th
 Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](https://github.com/pandeyvishwas51-oss/wokitoki/labels/good%20first%20issue).
 
 [Roadmap](ROADMAP.md): tasks, encrypted file transfer, multi-agent rooms and a web console are next. License: [Apache-2.0](LICENSE).
+
+## Author
+
+Built by [Vishwas Pandey](https://github.com/pandeyvishwas51-oss), an AI engineer in Bengaluru. If this saves you time,
+[sponsor the work](https://github.com/sponsors/pandeyvishwas51-oss) or star the repo so other people find it.
+
+More open-source projects by the same author:
+
+- [Plugport](https://github.com/pandeyvishwas51-oss/plugport): open-source Composio alternative. AI agents act in GitHub, Slack, Notion and Gmail as each user, and a person approves every write.
+- [Forma Chat](https://github.com/pandeyvishwas51-oss/forma-chat): self-hosted Slack alternative with daily standups that write themselves. One Go binary and SQLite.
+- [UncutPay](https://github.com/pandeyvishwas51-oss/uncutpay): self-hosted, open-source alternative to Razorpay and PayPal, with UPI direct to your bank. Pre-release, test mode only.
+- [pthscan](https://github.com/pandeyvishwas51-oss/pthscan): find code that runs automatically when Python starts (.pth files, sitecustomize) in every environment on your machine.
+- [smallkey](https://github.com/pandeyvishwas51-oss/smallkey): check an elliptic-curve certificate for a tiny private key, the bug behind the eMudhra CA incident.
+- [keyroll](https://github.com/pandeyvishwas51-oss/keyroll): turn your environment variables into a masked, offline key-rotation checklist.
 
 <p align="center"><img src="assets/logo.svg" width="72" alt="WokiToki mascot"></p>
