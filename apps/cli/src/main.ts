@@ -64,7 +64,14 @@ function peerLine(p: PeerView) {
   const approvals = p.state === 'pending' ? `  you:${p.localApproved ? 'approved' : 'waiting'} peer:${p.remoteApproved ? 'approved' : 'waiting'}` : '';
   const online = p.online === null ? '' : p.online ? '  [online]' : '  [offline]';
   const queued = p.queued ? `  ${p.queued} queued` : '';
-  return `${p.deviceId}  ${safe(p.name).padEnd(20)} ${p.state.padEnd(8)}${approvals}${p.state === 'active' ? online + queued : ''}`;
+  const last = p.lastMessageAt === null ? '' : `  last message ${ago(p.lastMessageAt)}`;
+  return `${p.deviceId}  ${safe(p.name).padEnd(20)} ${p.state.padEnd(8)}${approvals}${p.state === 'active' ? online + queued + last : ''}`;
+}
+
+/** Short relative time: 42s ago, 5m ago, 3h ago, 2d ago. */
+function ago(t: number) {
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  return s < 60 ? `${s}s ago` : s < 3_600 ? `${Math.floor(s / 60)}m ago` : s < 86_400 ? `${Math.floor(s / 3_600)}h ago` : `${Math.floor(s / 86_400)}d ago`;
 }
 
 const joinText = (x: PeerView) =>
