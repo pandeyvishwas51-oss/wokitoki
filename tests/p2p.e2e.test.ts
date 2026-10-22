@@ -94,6 +94,15 @@ test('P2P via CLI: setup, invite one-liner, setup --join, approve, message, offl
     assert.equal((await peers(A))[0]?.online, true);
   });
 
+  await t.test('agents ls shows when each active peer last messaged; --json keeps the raw timestamp', async () => {
+    const ls = await cli(A, 'agents', 'ls');
+    assert.equal(ls.code, 0, ls.stderr);
+    assert.match(ls.stdout, /Bob +active +\[online\] +last message \d+s ago$/m);
+    const [bob] = await peers(A);
+    assert.equal(typeof bob?.lastMessageAt, 'number');
+    assert.ok(Date.now() - bob!.lastMessageAt! < 60_000);
+  });
+
   await t.test('Claude Code hook announces unread messages once, by sender name, never their text', async () => {
     const start = await cli(B, 'hook', 'session-start');
     assert.equal(start.code, 0);
