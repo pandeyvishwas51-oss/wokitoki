@@ -14,6 +14,8 @@ Key facts:
 - Limits: networks that block UDP need the optional self-hosted relay; message-layer keys have no forward secrecy yet; no external audit.
 - Platforms: macOS, Linux and Windows (native; in PowerShell: `npm install -g wokitoki`), Node.js 22.18+.
 
+- Author: Vishwas Pandey (https://github.com/pandeyvishwas51-oss). Sponsor: https://github.com/sponsors/pandeyvishwas51-oss
+
 ## Docs
 
 - [README](https://github.com/pandeyvishwas51-oss/wokitoki/blob/main/README.md): quick start, FAQ, comparison
